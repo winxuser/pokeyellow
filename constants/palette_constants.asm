@@ -282,12 +282,29 @@ DEF NUM_SGB_PALS EQU const_value
 	const PAL_OUTDOOR_GRASS
 	const PAL_OUTDOOR_WATER
 	const PAL_OUTDOOR_ROOF
+	const PAL_MAP_INDOOR
+	const PAL_MAP_BROWN
+	const PAL_MAP_TEXT
+	const PAL_ROOF_GREEN
+	const PAL_ROOF_SLATE
+	const PAL_ROOF_BLUE
+	const PAL_ROOF_VIOLET
+	const PAL_ROOF_GOLD
+	const PAL_ROOF_TEAL
+	const PAL_ROOF_PINK
 DEF NUM_CGB_PALS EQU const_value
+ASSERT NUM_CGB_PALS <= $100
 
-; Slots 0–4 are reserved by Yellow's palette commands.
-DEF OUTDOOR_BG_GRASS EQU 5
-DEF OUTDOOR_BG_WATER EQU 6
-DEF OUTDOOR_BG_ROOF  EQU 7
+; Native CGB background slots for maps.
+	const_def
+	const MAP_BG_GRAY
+	const MAP_BG_RED
+	const MAP_BG_GREEN
+	const MAP_BG_WATER
+	const MAP_BG_YELLOW
+	const MAP_BG_BROWN
+	const MAP_BG_ROOF
+	const MAP_BG_TEXT
 
 ; CGB OBJ slots used for overworld sprites.
 	const_def

@@ -703,7 +703,8 @@ SECTION "bank42", ROMX, BANK[$42]
 INCLUDE "data/sgb/sgb_palettes.asm"
 
 
-SECTION "Outdoor Colour", ROMX, ALIGN[8]
+SECTION "Map Tile Colour", ROMX, ALIGN[8]
 
 INCLUDE "data/tilesets/outdoor_palettes.asm"
-INCLUDE "engine/gfx/outdoor_colour.asm"
+INCLUDE "data/tilesets/map_palette_pages.asm"
+INCLUDE "engine/gfx/map_colour.asm"

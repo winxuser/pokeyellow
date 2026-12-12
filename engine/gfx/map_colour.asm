@@ -1,8 +1,9 @@
-RefreshOutdoorAttributes:
-; The whole-screen packet has cleared both attribute maps. Colour the outdoor
+RefreshMapAttributes:
+; The whole-screen packet has cleared both attribute maps. Colour the map
 ; tiles already in BG map 0, including the edges of its scrolling buffer.
 	ld de, vBGMap0
-	ld h, HIGH(OutdoorTilePalettes)
+	call GetMapTilePalettePage
+	ld h, a
 .loop
 	di
 	call .waitVRAM
@@ -33,7 +34,7 @@ RefreshOutdoorAttributes:
 	jr nz, .waitVRAM
 	ret
 
-DrawOutdoorScrollAttributes::
+DrawMapScrollAttributes::
 ; c = redraw mode. Update the new strip before VBlank copies its tile IDs.
 	push bc
 	ldh a, [hOnCGB]
@@ -42,13 +43,12 @@ DrawOutdoorScrollAttributes::
 	ld a, [wDefaultPaletteCommand]
 	cp SET_PAL_OVERWORLD
 	jr nz, .publish
-	ld a, [wCurMapTileset]
-	cp OVERWORLD
-	jr nz, .publish
 	ld a, [wIsInBattle]
 	and a
 	jr nz, .publish
 
+	call GetMapTilePalettePage
+	ld b, a
 	ld a, 1
 	ldh [rVBK], a
 	ldh a, [hRedrawRowOrColumnDest]
@@ -56,7 +56,6 @@ DrawOutdoorScrollAttributes::
 	ldh a, [hRedrawRowOrColumnDest + 1]
 	ld d, a
 	ld hl, wRedrawRowOrColumnSrcTiles
-	ld b, HIGH(OutdoorTilePalettes)
 	ld a, c
 	cp REDRAW_ROW
 	jr z, .row
@@ -119,8 +118,24 @@ DrawOutdoorScrollAttributes::
 	ld a, [bc]
 	push af
 	di
-	call RefreshOutdoorAttributes.waitVRAM
+	call RefreshMapAttributes.waitVRAM
 	pop af
 	ld [de], a
 	ei
+	ret
+
+GetMapTilePalettePage:
+	ld a, [wCurMapTileset]
+	cp NUM_TILESETS
+	jr nc, .fallback
+	ld hl, MapTilePalettePages
+	add l
+	ld l, a
+	jr nc, .read
+	inc h
+.read
+	ld a, [hl]
+	ret
+.fallback
+	ld a, HIGH(OutdoorTilePalettes)
 	ret

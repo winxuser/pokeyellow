@@ -1538,7 +1538,7 @@ ScheduleMapViewEdgeRedraw:
 ScheduleOverworldRedraw::
 ; Prepare CGB attributes before publishing the VBlank tile update.
 	ld c, a
-	jpfar DrawOutdoorScrollAttributes
+	jpfar DrawMapScrollAttributes
 
 ; function to write the tiles that make up a tile block to memory
 ; Input: c = tile block ID, hl = destination address

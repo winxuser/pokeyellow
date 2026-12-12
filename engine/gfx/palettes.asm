@@ -187,11 +187,19 @@ SetPal_Overworld:
 	ld a, PAL_OVERWORLD_GOLD
 	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_GOLD], a
 	ld a, [wCurMapTileset]
-	cp OVERWORLD
-	jr nz, .finish
+	cp NUM_TILESETS
+	jr nc, .finish
+	and a
+	jr z, .outdoor
+	cp PLATEAU
+	jr z, .outdoor
+	ld a, PAL_MAP_INDOOR
+	jr .nativeMap
+.outdoor
 	ld a, PAL_OUTDOOR_PATH
+.nativeMap
 	ld [wPalPacket + 1], a
-	ld de, OutdoorMapPaletteMarker
+	ld de, NativeMapPaletteMarker
 	jr .returnPacket
 .finish
 	ld de, BlkPacket_WholeScreen
@@ -808,11 +816,11 @@ SendSGBPackets:
 	and a
 	jr z, .notCGB
 	ld a, e
-	cp LOW(OutdoorMapPaletteMarker)
+	cp LOW(NativeMapPaletteMarker)
 	jr nz, .regularCGB
 	ld a, d
-	cp HIGH(OutdoorMapPaletteMarker)
-	jr z, SendOutdoorMapPalettes
+	cp HIGH(NativeMapPaletteMarker)
+	jr z, SendNativeMapPalettes
 .regularCGB
 	push de
 	call InitCGBPalettes
@@ -829,29 +837,100 @@ SendSGBPackets:
 	pop hl
 	jp SendSGBPacket
 
-OutdoorMapPaletteMarker:
+NativeMapPaletteMarker:
 	db 0 ; internal marker consumed by SendSGBPackets
 
-SendOutdoorMapPalettes:
+SendNativeMapPalettes:
 	call InitCGBPalettes
-	call UpdateOutdoorBGPalettes
+	call UpdateNativeMapBGPalettes
 	ld hl, BlkPacket_WholeScreen
 	call InitCGBPalettes
 	ldh a, [rLCDC]
 	and LCDC_ON
 	call nz, Delay3
-	jpfar RefreshOutdoorAttributes
+	jpfar RefreshMapAttributes
 
-UpdateOutdoorBGPalettes:
-	FOR index, OUTDOOR_BG_GRASS, OUTDOOR_BG_ROOF + 1
-		ld a, PAL_OUTDOOR_GRASS + index - OUTDOOR_BG_GRASS
-		call GetCGBBasePalAddress
-		xor a ; CONVERT_BGP
-		call DMGPalToCGBPal
-		ld a, index
-		call TransferCurBGPData
-	ENDR
+UpdateNativeMapBGPalettes:
+; BG slots are independent of the OBJ palettes in the legacy packet.
+	ld hl, MapAccentPalettes
+	ld c, MAP_BG_RED
+.loop
+	ld a, [hli]
+	push hl
+	push bc
+	ld b, a
+	ld a, c
+	cp MAP_BG_ROOF
+	ld a, b
+	call z, GetMapRoofPalette
+	call GetCGBBasePalAddress
+	xor a ; CONVERT_BGP
+	call DMGPalToCGBPal
+	pop bc
+	push bc
+	ld a, c
+	call TransferCurBGPData
+	pop bc
+	pop hl
+	inc c
+	ld a, c
+	cp MAP_BG_TEXT + 1
+	jr nz, .loop
 	ret
+
+MapAccentPalettes:
+	db PAL_OUTDOOR_ROOF, PAL_OUTDOOR_GRASS, PAL_OUTDOOR_WATER
+	db PAL_OVERWORLD_GOLD, PAL_MAP_BROWN, PAL_OUTDOOR_ROOF, PAL_MAP_TEXT
+
+GetMapRoofPalette:
+	ld a, [wCurMapTileset]
+	and a
+	jr z, .outside
+	cp PLATEAU
+	jr z, .outside
+	cp FOREST
+	ld a, PAL_ROOF_GREEN
+	ret z
+	ld a, [wCurMapTileset]
+	cp CEMETERY
+	ld a, PAL_ROOF_VIOLET
+	ret z
+	ld a, PAL_ROOF_TEAL
+	ret
+.outside
+	ld a, [wCurMap]
+	cp ROUTE_25 + 1
+	jr nc, .defaultRoof
+	cp ROUTE_6
+	jr nz, .lookup
+	ld a, [wYCoord]
+	cp 2
+	ld a, ROUTE_6
+	jr nc, .lookup
+	ld a, SAFFRON_CITY
+.lookup
+	ld e, a
+	ld d, 0
+	ld hl, TownRoofPaletteIDs
+	add hl, de
+	ld a, [hl]
+	ret
+.defaultRoof
+	ld a, PAL_OUTDOOR_ROOF
+	ret
+
+TownRoofPaletteIDs:
+	db PAL_OUTDOOR_ROOF, PAL_ROOF_GREEN, PAL_ROOF_SLATE, PAL_ROOF_BLUE
+	db PAL_ROOF_VIOLET, PAL_ROOF_GOLD, PAL_ROOF_TEAL, PAL_ROOF_PINK
+	db PAL_OUTDOOR_ROOF, PAL_ROOF_SLATE, PAL_ROOF_GOLD, PAL_OUTDOOR_ROOF
+	db PAL_OUTDOOR_ROOF, PAL_ROOF_GREEN, PAL_ROOF_SLATE, PAL_ROOF_SLATE
+	db PAL_ROOF_GOLD, PAL_ROOF_GOLD, PAL_ROOF_GOLD, PAL_ROOF_GOLD
+	db PAL_ROOF_VIOLET, PAL_ROOF_VIOLET, PAL_ROOF_GOLD, PAL_ROOF_GOLD
+	db PAL_ROOF_PINK, PAL_ROOF_PINK, PAL_ROOF_PINK, PAL_ROOF_TEAL
+	db PAL_ROOF_TEAL, PAL_ROOF_TEAL, PAL_OUTDOOR_ROOF, PAL_OUTDOOR_ROOF
+	db PAL_OUTDOOR_ROOF, PAL_ROOF_SLATE, PAL_ROOF_SLATE, PAL_ROOF_BLUE
+	db PAL_ROOF_BLUE
+	assert @ - TownRoofPaletteIDs == ROUTE_25 + 1
 
 InitCGBPalettes:
 	ld a, [hl]
@@ -1129,13 +1208,22 @@ _UpdateCGBPal_BGP::
 	call BufferBGPPal
 
 	call TransferBGPPals
-	ld a, [wDefaultPaletteCommand]
-	cp SET_PAL_OVERWORLD
+; Only recolour the extra slots if the current packet loaded native map colours.
+	ld hl, wCGBBasePalPointers
+	ld a, [hli]
+	cp LOW(CGBBasePalettes + PAL_OUTDOOR_PATH * PAL_SIZE)
+	jr nz, .checkIndoor
+	ld a, [hl]
+	cp HIGH(CGBBasePalettes + PAL_OUTDOOR_PATH * PAL_SIZE)
+	jp z, UpdateNativeMapBGPalettes
+	ret
+.checkIndoor
+	cp LOW(CGBBasePalettes + PAL_MAP_INDOOR * PAL_SIZE)
 	ret nz
-	ld a, [wCurMapTileset]
-	cp OVERWORLD
-	ret nz
-	jp UpdateOutdoorBGPalettes
+	ld a, [hl]
+	cp HIGH(CGBBasePalettes + PAL_MAP_INDOOR * PAL_SIZE)
+	jp z, UpdateNativeMapBGPalettes
+	ret
 
 _UpdateCGBPal_OBP::
 	FOR index, NUM_ACTIVE_PALS
