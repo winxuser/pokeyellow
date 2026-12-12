@@ -56,6 +56,7 @@ PrintBeginningBattleText:
 	and a
 	jr z, .noSilphScope
 	callfar LoadEnemyMonData
+	call .refreshRevealedPalette
 	jr .notPokemonTower
 .noSilphScope
 	ld hl, EnemyAppearedText
@@ -73,6 +74,8 @@ PrintBeginningBattleText:
 	call PrintText
 	callfar LoadEnemyMonData
 	callfar MarowakAnim
+	call .refreshRevealedPalette
+	callfar PlayEnemyShinySparkle
 	ld hl, WildMonAppearedText
 	call PrintText
 
@@ -86,6 +89,14 @@ PrintBeginningBattleText:
 	jp WaitForSoundToFinish
 .done
 	ret
+
+.refreshRevealedPalette
+; Reloading the enemy data can change its DVs after the intro palette was set.
+	ldh a, [hOnCGB]
+	and a
+	ret z
+	ld b, SET_PAL_BATTLE
+	jp RunPaletteCommand
 
 WildMonAppearedText:
 	text_far _WildMonAppearedText

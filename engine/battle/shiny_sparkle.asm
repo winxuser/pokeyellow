@@ -6,6 +6,9 @@ DEF SHINY_PLAYER_X EQU 44
 DEF SHINY_STAR_TILE EQU $31 ; battle animation tile area
 DEF SHINY_STAR_COUNT EQU 4
 DEF SHINY_ORBIT_PHASES EQU 5
+DEF SHINY_ORBIT_FRAME_DELAY EQU 3
+DEF SHINY_PLAYER_OBJ_PALETTE EQU 2
+DEF SHINY_ENEMY_OBJ_PALETTE EQU 3
 
 PlayEnemyShinySparkle:
 	ld hl, wEnemyMonDVs
@@ -62,10 +65,11 @@ PlayShinySparkle:
 	ld a, SHINY_STAR_TILE
 	ld [de], a
 	inc de
-	ld a, 2 ; use the same CGB OBJ palette as player-side battle effects
-	bit 7, c
-	jr z, .palette
-	inc a ; enemy-side battle effects use palette 3
+	ld a, c
+	cp SHINY_ENEMY_X
+	ld a, SHINY_PLAYER_OBJ_PALETTE
+	jr nz, .palette
+	ld a, SHINY_ENEMY_OBJ_PALETTE
 .palette
 	ld [de], a
 	inc de
@@ -75,7 +79,7 @@ PlayShinySparkle:
 
 	push hl
 	push bc
-	ld c, 3
+	ld c, SHINY_ORBIT_FRAME_DELAY
 	call DelayFrames
 	pop bc
 	pop hl
@@ -106,10 +110,10 @@ ShinyOrbitOffsets:
 
 ShinyStarTile:
 	dw `00011000
-	dw `00013000
+	dw `00033000
 	dw `00133100
-	dw `11333311
+	dw `13333331
 	dw `13333331
 	dw `00133100
-	dw `00031000
+	dw `00033000
 	dw `00011000
