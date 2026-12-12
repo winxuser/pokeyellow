@@ -1596,7 +1596,9 @@ ENDU
 
 wEndBattleWinTextPointer:: dw
 wEndBattleLoseTextPointer:: dw
-	ds 2
+; Half of the follower's last movement tick, used to draw the intermediate frame.
+wPikachuWalkHalfY:: db
+wPikachuWalkHalfX:: db
 wEndBattleTextRomBank:: db
 
 	ds 1

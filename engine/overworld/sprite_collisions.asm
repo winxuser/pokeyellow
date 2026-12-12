@@ -1,4 +1,7 @@
 _UpdateSprites::
+	xor a
+	ld [wPikachuWalkHalfY], a
+	ld [wPikachuWalkHalfX], a
 	ld h, HIGH(wSpriteStateData1)
 	inc h
 	ld a, SPRITESTATEDATA2_IMAGEBASEOFFSET

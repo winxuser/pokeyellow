@@ -225,6 +225,24 @@ GetSpriteScreenXY:
 	ldh a, [hSpriteScreenX]
 	and $f0
 	ld [de], a  ; [x#SPRITESTATEDATA1_XADJUSTED]
+	; Only the rendered coordinates use the half-step. Keep the adjusted
+	; coordinates above at their full simulation position.
+	ldh a, [hSpriteOffset2]
+	cp LOW(wSpritePikachuStateData1)
+	ret nz
+	ld a, [wMovementFlags]
+	bit BIT_WALK_HALF_PIXEL, a
+	ret z
+	push hl
+	ld hl, wPikachuWalkHalfY
+	ldh a, [hSpriteScreenY]
+	sub [hl]
+	ldh [hSpriteScreenY], a
+	inc hl
+	ldh a, [hSpriteScreenX]
+	sub [hl]
+	ldh [hSpriteScreenX], a
+	pop hl
 	ret
 
 Func_4a7b:

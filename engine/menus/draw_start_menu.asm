@@ -55,7 +55,7 @@ DrawStartMenu::
 	call PlaceString
 	ld hl, wStatusFlags5
 	res BIT_NO_TEXT_DELAY, [hl]
-	ret
+	jpfar RefreshVisibleMapMenuAttributes
 
 StartMenuPokedexText:
 	db "POKéDEX@"

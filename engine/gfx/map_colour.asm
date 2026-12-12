@@ -198,6 +198,14 @@ RefreshMapAttributes:
 	ret nc
 	jr RefreshMapWindowAttributes
 
+RefreshVisibleMapMenuAttributes::
+	ldh a, [hWY]
+	cp SCREEN_HEIGHT_PX
+	ret nc
+	; The tile ID buffer has changed. Rebuild its window attributes before
+	; the next menu refresh, while leaving the scrolled BG map alone.
+	jr RefreshMapWindowAttributes
+
 RefreshMapWindowAttributes::
 	ld a, [wIsInBattle]
 	and a

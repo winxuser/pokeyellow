@@ -259,6 +259,7 @@ _AdvancePlayerSprite::
 	call .getStepVector
 	sla b
 	sla c
+	xor a
 	call .shiftSpritesAndBackground
 .cacheTilesOnFirstTick
 	ld a, [wWalkCounter]
@@ -269,6 +270,7 @@ _AdvancePlayerSprite::
 
 .scrollOnePixel
 	call .getStepVector
+	ld a, 1 << BIT_WALK_HALF_PIXEL
 	jr .shiftSpritesAndBackground
 
 .getStepVector
@@ -279,6 +281,7 @@ _AdvancePlayerSprite::
 	ret
 
 .shiftSpritesAndBackground
+	ld d, a ; toggle the interpolation flag on each half of a smooth tick
 ; shift all the sprites in the direction opposite of the player's motion
 ; so that the player appears to move relative to them
 	; VBlank builds OAM from a consistent set of sprite coordinates.
@@ -302,6 +305,10 @@ _AdvancePlayerSprite::
 	dec e
 	jr nz, .spriteShiftLoop
 .done
+	ld hl, wMovementFlags
+	ld a, [hl]
+	xor d
+	ld [hl], a
 	ldh a, [hSCY]
 	add b
 	ldh [hSCY], a ; update background scroll Y

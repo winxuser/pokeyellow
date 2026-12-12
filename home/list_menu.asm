@@ -29,6 +29,7 @@ DisplayListMenuID::
 	ld a, LIST_MENU_BOX
 	ld [wTextBoxID], a
 	call DisplayTextBoxID ; draw the menu text box
+	callfar RefreshVisibleMapMenuAttributes
 	call UpdateSprites ; disable sprites behind the text box
 ; the code up to .skipMovingSprites appears to be useless
 	hlcoord 4, 2 ; coordinates of upper left corner of menu text box

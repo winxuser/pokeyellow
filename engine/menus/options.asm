@@ -444,6 +444,7 @@ InitOptionsMenu:
 	inc [hl] ; moves the cursor for the highlighted option
 	dec c
 	jr nz, .loop
+	callfar RefreshVisibleMapMenuAttributes
 	xor a
 	ld [wOptionsCursorLocation], a
 	inc a
