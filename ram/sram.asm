@@ -52,4 +52,10 @@ sBank3IndividualBoxChecksums:: ds 6
 	ASSERT box_n == NUM_BOXES, \
 		"boxes: Expected {d:NUM_BOXES} total boxes, got {d:box_n}"
 
+; This layout matches the cartridge header's 32 KiB of MBC5 SRAM.
+ASSERT BANK("Sprite Buffers") == 0
+ASSERT BANK("Save Data") == 1
+ASSERT BANK("Saved Boxes 1") == 2
+ASSERT BANK("Saved Boxes 2") == 3
+
 ENDSECTION

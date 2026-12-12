@@ -130,6 +130,7 @@ opts = -cjsv -k 01 -l 0x33 -m MBC5+RAM+BATTERY -p 0 -r 03 -t "POKEMON YELLOW"
 
 %.gbc: $$(%_obj) layout.link
 	$(RGBLINK) -p $($*_pad) -w -m $*.map -n $*.sym -l layout.link -o $@ $(filter %.o,$^)
+	@test "$$(wc -c < "$@")" -le 4194304 || { echo "Yellow's 8-bit ROM bank selectors support at most 4 MiB" >&2; rm -f "$@"; exit 1; }
 	$(RGBFIX) -p $($*_pad) $(opts) $@
 
 

@@ -605,7 +605,6 @@ SAVCheckRandomID:
 	cp h
 .next
 	ld a, $00
-	ld [rBMODE], a
 	ld [rRAMG], a
 	ret
 
@@ -654,7 +653,7 @@ HallOfFame_Copy:
 
 ClearSAV:
 	call EnableSRAM
-	ld a, $4
+	ld a, BANK("Saved Boxes 2") + 1
 .loop
 	dec a
 	push af
@@ -672,14 +671,11 @@ PadSRAM_FF:
 	jp FillMemory
 
 EnableSRAM:
-	ld a, BMODE_ADVANCED
-	ld [rBMODE], a
 	ld a, RAMG_SRAM_ENABLE
 	ld [rRAMG], a
 	ret
 
 DisableSRAM:
 	ld a, 0
-	ld [rBMODE], a
 	ld [rRAMG], a
 	ret

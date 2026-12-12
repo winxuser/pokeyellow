@@ -14,7 +14,7 @@ Predef::
 	push af
 	ld a, BANK(GetPredefPointer)
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 
 	call GetPredefPointer
 

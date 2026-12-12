@@ -2310,7 +2310,7 @@ LoadDestinationWarpPosition::
 	push af
 	ld a, [wPredefParentBank]
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	ld a, b
 	add a
 	add a
@@ -2322,5 +2322,5 @@ LoadDestinationWarpPosition::
 	call CopyData
 	pop af
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	ret

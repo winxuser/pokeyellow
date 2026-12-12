@@ -611,7 +611,7 @@ TextCommand_FAR::
 	ld a, [hli]
 
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 
 	push hl
 	ld l, e
@@ -621,7 +621,7 @@ TextCommand_FAR::
 
 	pop af
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	jp NextTextCommand
 
 TextCommandJumpTable::

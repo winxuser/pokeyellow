@@ -1619,15 +1619,12 @@ Func_ff2f3:
 	ret
 
 DebugEnableSRAM: ; duplicate of EnableSRAM
-	ld a, BMODE_ADVANCED
-	ld [rBMODE], a
 	ld a, RAMG_SRAM_ENABLE
 	ld [rRAMG], a
 	ret
 
 DebugDisableSRAM: ; duplicate of DisableSRAM
 	ld a, 0
-	ld [rBMODE], a
 	ld [rRAMG], a
 	ret
 

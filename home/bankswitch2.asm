@@ -1,6 +1,8 @@
+; Init leaves the MBC5 high latch clear. Far pointers and hLoadedROMBank
+; track the low byte, so the build is limited to ROM banks $00–$ff.
 BankswitchCommon::
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	ret
 
 Bankswitch::
@@ -10,20 +12,18 @@ Bankswitch::
 	push af
 	ld a, b
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	call JumpToAddress
 	pop bc
 	ld a, b
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	ret
 JumpToAddress::
 	jp hl
 
 OpenSRAM::
 	push af
-	ld a, BMODE_ADVANCED
-	ld [rBMODE], a
 	ld a, RAMG_SRAM_ENABLE
 	ld [rRAMG], a
 	pop af
@@ -33,7 +33,6 @@ OpenSRAM::
 CloseSRAM::
 	push af
 	ld a, 0
-	ld [rBMODE], a
 	ld [rRAMG], a
 	pop af
 	ret

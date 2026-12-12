@@ -21,6 +21,10 @@ DEF LCDC_DEFAULT EQU LCDC_ON | LCDC_WIN_9C00 | LCDC_WIN_ON | LCDC_BLOCK21 | LCDC
 	di
 
 	xor a
+; This engine tracks only the low eight ROM bank bits. Reset the high
+; MBC5 latch explicitly on both power-on and soft reset.
+	ld [rROMB1], a
+	ld [rRAMG], a
 	ldh [rIF], a
 	ldh [rIE], a
 	ldh [rSCX], a
@@ -61,7 +65,7 @@ DEF LCDC_DEFAULT EQU LCDC_ON | LCDC_WIN_9C00 | LCDC_WIN_ON | LCDC_BLOCK21 | LCDC
 
 	ld a, BANK(WriteDMACodeToHRAM)
 	ldh [hLoadedROMBank], a
-	ld [rROMB], a
+	ld [rROMB0], a
 	call WriteDMACodeToHRAM
 
 	xor a
