@@ -87,6 +87,10 @@ LoadMapTilesetGraphics::
 	ret
 
 LoadMapViewWithAttributes::
+	call LoadMapViewForScroll
+	jr CacheMapTileIDs
+
+LoadMapViewForScroll::
 	call _LoadCurrentMapView
 	ldh a, [hOnCGB]
 	and a
@@ -117,7 +121,7 @@ LoadMapViewWithAttributes::
 	pop af
 	ld [wTilesetBank], a
 	call GetVisibleMapSource
-	jr CacheMapView
+	jr CacheMapAttributeRows
 
 GetMapAttributeSources:
 	ld a, [wCurMapTileset]
@@ -132,8 +136,10 @@ GetMapAttributeSources:
 	scf
 	ret
 
-CacheMapView:
-	push hl
+CacheMapTileIDs::
+	ldh a, [hOnCGB]
+	and a
+	ret z
 	ld hl, wTileMap
 	ld de, wCachedMapTiles
 	ld b, SCREEN_HEIGHT
@@ -152,8 +158,9 @@ CacheMapView:
 	ei
 	dec b
 	jr nz, .tileRow
+	ret
 
-	pop hl
+CacheMapAttributeRows:
 	ld de, wCachedMapAttributes
 	ld b, SCREEN_HEIGHT
 .attributeRow

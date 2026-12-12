@@ -1,4 +1,24 @@
 AdvancePlayerSpriteWithUpdate::
+	ld a, [wOptions]
+	bit BIT_SMOOTH_WALKING, a
+	jr z, .legacy
+	ld a, [wUpdateSpritesEnabled]
+	dec a
+	jr nz, .legacy
+	ld a, [wWalkBikeSurfState]
+	and a
+	jr nz, .legacy
+	ld a, [wStatusFlags5]
+	bit BIT_SCRIPTED_MOVEMENT_STATE, a
+	jr nz, .legacy
+	ld hl, wMovementFlags
+	ld a, [hl]
+	and (1 << BIT_LEDGE_OR_FISHING) | (1 << BIT_SPINNING)
+	jr nz, .legacy
+	set BIT_WALK_FRAME_SHOWN, [hl]
+	jr _AdvancePlayerSprite
+
+.legacy
 	ld a, [wUpdateSpritesEnabled]
 	push af
 	ld a, $ff
@@ -8,11 +28,35 @@ AdvancePlayerSpriteWithUpdate::
 	ld [wUpdateSpritesEnabled], a
 	ret
 
-WaitOverworldFrame::
+WaitOverworldFrames::
 	ld hl, wMovementFlags
 	bit BIT_WALK_FRAME_SHOWN, [hl]
-	jp z, DelayFrame
+	jr nz, .smooth
+	call DelayFrame
+	jp DelayFrame
+.smooth
 	res BIT_WALK_FRAME_SHOWN, [hl]
+	ld a, [wWalkCounter]
+	and a
+	jp nz, DelayFrame
+	; Use the last pixel's display time to prepare the next tile when
+	; the player is still holding the same direction.
+	di
+	call ReadJoypad
+	ei
+	ldh a, [hJoyHeld]
+	and a
+	jp z, DelayFrame
+	ld b, a
+	and PAD_BUTTONS
+	jp nz, DelayFrame
+	ld a, b
+	dec a
+	and b
+	jp nz, DelayFrame
+	ldh a, [hJoyInput]
+	cp b
+	jp nz, DelayFrame
 	ret
 
 _AdvancePlayerSprite::
@@ -151,72 +195,77 @@ _AdvancePlayerSprite::
 	ld a, [wCurMapWidth]
 	call MoveTileBlockMapPointerNorth
 .updateMapView
-	call LoadCurrentMapView
+	; Keep VBlank from rebuilding OAM while the tile view is being replaced.
+	ld a, [wUpdateSpritesEnabled]
+	push af
+	ld a, $ff
+	ld [wUpdateSpritesEnabled], a
+	callfar LoadMapViewForScroll
 	ld a, [wSpritePlayerStateData1YStepVector]
 	cp $01
 	jr nz, .checkIfMovingNorth2
 ; if moving south
 	callfar ScheduleSouthRowRedraw
-	jr .scrollBackgroundAndSprites
+	jr .mapViewReady
 .checkIfMovingNorth2
 	cp $ff
 	jr nz, .checkIfMovingEast2
 ; if moving north
 	callfar ScheduleNorthRowRedrawBanked
-	jr .scrollBackgroundAndSprites
+	jr .mapViewReady
 .checkIfMovingEast2
 	ld a, [wSpritePlayerStateData1XStepVector]
 	cp $01
 	jr nz, .checkIfMovingWest2
 ; if moving east
 	callfar ScheduleEastColumnRedrawBanked
-	jr .scrollBackgroundAndSprites
+	jr .mapViewReady
 .checkIfMovingWest2
 	cp $ff
-	jr nz, .scrollBackgroundAndSprites
+	jr nz, .mapViewReady
 ; if moving west
 	callfar ScheduleWestColumnRedraw
+.mapViewReady
+	pop af
+	ld [wUpdateSpritesEnabled], a
 .scrollBackgroundAndSprites
-	ld a, [wOptions]
-	bit BIT_SMOOTH_WALKING, a
+	ld a, [wMovementFlags]
+	bit BIT_WALK_FRAME_SHOWN, a
 	jr z, .scrollTwoPixels
-	ld a, [wWalkBikeSurfState]
-	and a
-	jr nz, .scrollTwoPixels
-	ld a, [wStatusFlags5]
-	bit BIT_SCRIPTED_MOVEMENT_STATE, a
-	jr nz, .scrollTwoPixels
-	ld hl, wMovementFlags
-	ld a, [hl]
-	and (1 << BIT_LEDGE_OR_FISHING) | (1 << BIT_SPINNING)
-	jr nz, .scrollTwoPixels
 
-	; Use one of the overworld loop's two waits for the intermediate pixel.
-	set BIT_WALK_FRAME_SHOWN, [hl]
+	; A continuous step can start preparing before the prior pixel is
+	; displayed. Finish that pixel before publishing another.
+	call .waitForScroll
 	call .scrollOnePixel
-	callfar PrepareEnabledOAMData
-	; A busy step may already have passed through VBlank.
+	call .cacheTilesOnFirstTick
+	call .waitForScroll
+	jr .scrollOnePixel
+
+.waitForScroll
 	ldh a, [hSCX]
 	ld b, a
 	ldh a, [rSCX]
 	cp b
-	jr nz, .waitForFirstPixel
+	jr nz, .wait
 	ldh a, [hSCY]
 	ld b, a
 	ldh a, [rSCY]
 	cp b
-	jr z, .finishSmoothStep
-.waitForFirstPixel
-	call DelayFrame
-.finishSmoothStep
-	call .scrollOnePixel
-	jpfar PrepareEnabledOAMData
+	ret z
+.wait
+	jp DelayFrame
 
 .scrollTwoPixels
 	call .getStepVector
 	sla b
 	sla c
-	jr .shiftSpritesAndBackground
+	call .shiftSpritesAndBackground
+.cacheTilesOnFirstTick
+	ld a, [wWalkCounter]
+	cp 7
+	ret nz
+	; Menus use cached tile IDs, but the new strip only needs attributes.
+	jpfar CacheMapTileIDs
 
 .scrollOnePixel
 	call .getStepVector
@@ -232,6 +281,11 @@ _AdvancePlayerSprite::
 .shiftSpritesAndBackground
 ; shift all the sprites in the direction opposite of the player's motion
 ; so that the player appears to move relative to them
+	; VBlank builds OAM from a consistent set of sprite coordinates.
+	ld a, [wUpdateSpritesEnabled]
+	push af
+	ld a, $ff
+	ld [wUpdateSpritesEnabled], a
 	ld hl, wSprite01StateData1YPixels
 	ld e, 15
 .spriteShiftLoop
@@ -254,6 +308,8 @@ _AdvancePlayerSprite::
 	ldh a, [hSCX]
 	add c
 	ldh [hSCX], a ; update background scroll X
+	pop af
+	ld [wUpdateSpritesEnabled], a
 	ret
 
 ; the following four functions are used to move the pointer to the upper left

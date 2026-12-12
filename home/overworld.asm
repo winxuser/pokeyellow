@@ -41,9 +41,12 @@ EnterMap::
 	ld [wJoyIgnore], a
 
 OverworldLoop::
-	callfar WaitOverworldFrame
+	callfar WaitOverworldFrames
+	jr ContinueOverworldLoop
+
 OverworldLoopLessDelay::
 	call DelayFrame
+ContinueOverworldLoop:
 	call IsSurfingPikachuInParty
 	call LoadGBPal
 	call HandleMidJump
