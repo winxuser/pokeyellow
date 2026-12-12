@@ -187,6 +187,7 @@ GetOverworldSpritePalette:
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld a, [hl] ; sprite picture ID
+.lookup
 	cp NUM_SPRITES + 1
 	jr nc, .default
 	ld c, a
@@ -196,8 +197,8 @@ GetOverworldSpritePalette:
 	ld a, [hl]
 	ret
 .pikachu
-	ld a, OVERWORLD_OBJ_GOLD
-	ret
+	ld a, SPRITE_PIKACHU
+	jr .lookup
 .default
 	xor a
 	ret
