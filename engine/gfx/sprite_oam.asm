@@ -58,15 +58,22 @@ PrepareOAMData::
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a
-; get sprite priority
+; Get the sprite's CGB palette once, then combine it with grass priority.
+	push hl
+	push de
+	call GetOverworldSpritePalette
+	pop de
+	pop hl
+	ld b, a
 	push de
 	inc d
 	ld a, e
 	add $5
 	ld e, a
 	ld a, [de] ; [x#SPRITESTATEDATA2_GRASSPRIORITY]
-	and $80
-	ldh [hSpritePriority], a ; temp store sprite priority
+	and OAM_PRIO
+	or b
+	ldh [hSpritePriority], a
 	pop de
 
 
@@ -112,13 +119,15 @@ PrepareOAMData::
 	ld [de], a ; tile id
 	inc hl
 	inc e
-	ld a, [hl]
-	bit BIT_SPRITE_UNDER_GRASS, a
-	jr z, .skipPriority
 	ldh a, [hSpritePriority]
-	or [hl]
-.skipPriority
+	bit BIT_SPRITE_UNDER_GRASS, [hl]
+	jr nz, .keepPriority
+	and OAM_PALETTE
+.keepPriority
+	ld b, a
+	ld a, [hl]
 	and $f0
+	or b
 	bit B_OAM_PAL1, a
 	jr z, .spriteusesOBP0
 	or OAM_HIGH_PALS
@@ -163,6 +172,32 @@ PrepareOAMData::
 	cp l
 	jr nz, .clearLoop
 	ret
+
+GetOverworldSpritePalette:
+	ldh a, [hOnCGB]
+	and a
+	ret z
+	ld a, [wDefaultPaletteCommand]
+	cp SET_PAL_OVERWORLD
+	jr nz, .default
+
+	ldh a, [hSpriteOffset2]
+	ld l, a
+	ld h, HIGH(wSpriteStateData1)
+	ld a, [hl] ; sprite picture ID
+	cp NUM_SPRITES + 1
+	jr nc, .default
+	ld c, a
+	ld b, 0
+	ld hl, OverworldSpritePalettes
+	add hl, bc
+	ld a, [hl]
+	ret
+.default
+	xor a
+	ret
+
+INCLUDE "data/sprites/overworld_palettes.asm"
 
 GetSpriteScreenXY:
 	inc e

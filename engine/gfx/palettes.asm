@@ -176,8 +176,18 @@ SetPal_Overworld:
 	ld a, PAL_ROUTE - 1
 .town
 	inc a ; a town's palette ID is its map ID + 1
-	ld hl, wPalPacket + 1
-	ld [hld], a
+	ld [wPalPacket + 1], a
+	ldh a, [hOnCGB]
+	and a
+	jr z, .finish
+	ld a, PAL_OVERWORLD_RED
+	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_RED], a
+	ld a, PAL_OVERWORLD_BLUE
+	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_BLUE], a
+	ld a, PAL_OVERWORLD_GOLD
+	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_GOLD], a
+.finish
+	ld hl, wPalPacket
 	ld de, BlkPacket_WholeScreen
 	ld a, SET_PAL_OVERWORLD
 	ld [wDefaultPaletteCommand], a

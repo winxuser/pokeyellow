@@ -274,5 +274,18 @@ DEF SET_PAL_DEFAULT EQU $ff
 	const PAL_HERO          ; $EE
 DEF NUM_SGB_PALS EQU const_value
 
+; Additional base palettes available on CGB.
+	const PAL_OVERWORLD_RED
+	const PAL_OVERWORLD_BLUE
+	const PAL_OVERWORLD_GOLD
+DEF NUM_CGB_PALS EQU const_value
+
+; CGB OBJ slots used for overworld sprites.
+	const_def
+	const OVERWORLD_OBJ_DEFAULT
+	const OVERWORLD_OBJ_RED
+	const OVERWORLD_OBJ_BLUE
+	const OVERWORLD_OBJ_GOLD
+
 ; The high byte of a CGB palette packet entry selects the shiny table.
 DEF CGB_PAL_SHINY_F EQU 7
