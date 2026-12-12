@@ -710,3 +710,7 @@ INCLUDE "data/tilesets/map_attribute_sources.asm"
 INCLUDE "engine/gfx/map_colour.asm"
 
 INCLUDE "data/tilesets/map_attribute_assets.asm"
+
+SECTION "Battle Effect Colours", ROMX
+
+INCLUDE "engine/battle/effect_colours.asm"

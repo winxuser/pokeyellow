@@ -163,10 +163,12 @@ RefreshMapAttributes:
 	jr RefreshMapWindowAttributes
 
 RefreshMapWindowAttributes::
-	callfar HasNativeMapPalettes
-	ret nz
 	ld a, [wIsInBattle]
 	and a
+	ret nz
+
+RefreshMapWindowBackdrop::
+	callfar HasNativeMapPalettes
 	ret nz
 	ld hl, wMapViewVRAMPointer
 	ld e, [hl]

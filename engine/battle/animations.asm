@@ -275,6 +275,7 @@ PlayAnimation:
 	ld a, [wAnimPalette]
 	ldh [rOBP0], a
 	call UpdateCGBPal_OBP0
+	callfar LoadMoveEffectColors
 	call LoadMoveAnimationTiles
 	call LoadSubanimation
 	call PlaySubanimation
@@ -287,7 +288,7 @@ PlayAnimation:
 	vc_hook Stop_reducing_move_anim_flashing_Guillotine
 	pop hl
 	vc_hook Stop_reducing_move_anim_flashing_Mega_Kick
-	jr .animationLoop
+	jp .animationLoop
 .AnimationOver
 	vc_hook Stop_reducing_move_anim_flashing_Blizzard
 	ret

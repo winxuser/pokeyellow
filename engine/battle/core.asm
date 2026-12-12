@@ -15,6 +15,7 @@ SlidePlayerAndEnemySilhouettesOnScreen:
 	lb bc, 3, 7
 	call ClearScreenArea
 	call DisableLCD
+	call ClearBattleBGAttributes
 	call LoadFontTilePatterns
 	call LoadHudAndHpBarAndStatusTilePatterns
 	ld hl, vBGMap0
@@ -101,6 +102,22 @@ SlidePlayerAndEnemySilhouettesOnScreen:
 	call RunPaletteCommand
 	call HideSprites
 	jpfar PrintBeginningBattleText
+
+ClearBattleBGAttributes:
+; The silhouette animation can scroll across either whole BG map. Clear
+; the overworld's palette, bank, flip and priority bits before it starts.
+	ldh a, [hOnCGB]
+	and a
+	ret z
+	ld a, 1
+	ldh [rVBK], a
+	ld hl, vBGMap0
+	ld bc, 2 * TILEMAP_AREA
+	xor a
+	call FillMemory
+	xor a
+	ldh [rVBK], a
+	ret
 
 ; when a battle is starting, silhouettes of the player's pic and the enemy's pic are slid onto the screen
 ; the lower of the player's pic (his body) is part of the background, but his head is a sprite

@@ -2,6 +2,11 @@ BattleTransition:
 	ld a, 1
 	ldh [hAutoBGTransferEnabled], a
 	call Delay3
+	ld a, [wLinkState]
+	cp LINK_STATE_BATTLING
+	jr z, .showWindow
+	callfar RefreshMapWindowBackdrop
+.showWindow
 	xor a
 	ldh [hWY], a
 	dec a
@@ -162,7 +167,32 @@ LoadBattleTransitionTile:
 	ld hl, vChars1 tile $7f
 	ld de, BattleTransitionTile
 	lb bc, BANK(BattleTransitionTile), 1
-	jp CopyVideoData
+	call CopyVideoData
+	ldh a, [hOnCGB]
+	and a
+	ret z
+	; The transition stencil replaces tile IDs while keeping their attributes.
+	; Make the same tile available to cells that use either VRAM bank.
+	ld a, 1
+	ldh [rVBK], a
+	ld hl, vChars1 tile $7f
+	ld de, BattleTransitionTile
+	ld c, TILE_SIZE
+.copyBank1
+	di
+.wait
+	ldh a, [rSTAT]
+	and %10
+	jr nz, .wait
+	ld a, [de]
+	ld [hli], a
+	ei
+	inc de
+	dec c
+	jr nz, .copyBank1
+	xor a
+	ldh [rVBK], a
+	ret
 
 BattleTransitionTile: INCBIN "gfx/overworld/battle_transition.2bpp"
 
