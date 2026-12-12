@@ -168,8 +168,11 @@ RefreshMapWindowAttributes::
 	ld a, [wIsInBattle]
 	and a
 	ret nz
+	ld hl, wMapViewVRAMPointer
+	ld e, [hl]
+	inc hl
+	ld d, [hl]
 	ld hl, wTileMap
-	ld de, wCachedMapTiles
 	ld bc, vBGMap1
 	ld a, 1
 	ldh [rVBK], a
@@ -177,58 +180,103 @@ RefreshMapWindowAttributes::
 	ld a, SCREEN_HEIGHT
 .row
 	push af
+	push de
 	ld a, SCREEN_WIDTH
 .column
 	push af
-	; The fallback page is needed only when the window replaced the map tile.
+	push hl
+	ld a, [hl]
+	ld h, a
+	di
+	cp $60 ; map tiles occupy $00–$5f
+	jr nc, .text
+
+; The menu covers BG map 0 with a copy in the window. Match the tile against
+; the actual scrolled BG cell before copying its palette, bank and flags.
+	xor a
+	ldh [rVBK], a
+	call WaitForMapVRAM
+	ld a, [de]
+	cp h
+	ld a, 1
+	ldh [rVBK], a
+	jr nz, .replacement
+	call WaitForMapVRAM
+	ld a, [de]
+	jr .write
+.replacement
+; Some submenus restore the map buffer before BG map 0 is redrawn.
+	pop hl
 	push hl
 	push de
 	push bc
-	ld a, [hl]
-	ld c, a
-	di
+	ld b, [hl]
+	ld de, wCachedMapTiles - wTileMap
+	add hl, de
 	ld a, MAP_ATTRIBUTE_WRAM_BANK
 	ldh [rWBK], a
-	ld a, [de]
-	cp c
-	jr nz, .useTile
-	set MAP_ATTRIBUTE_BUFFER_BIT, d
-	ld a, [de]
+	ld a, [hl]
+	cp b
+	jr nz, .tileDefault
+	set MAP_ATTRIBUTE_BUFFER_BIT, h
+	ld a, [hl]
 	ld c, a
 	xor a
 	ldh [rWBK], a
 	ld a, c
-	jr .write
-.useTile
+	jr .restorePointers
+.tileDefault
 	xor a
 	ldh [rWBK], a
-	push bc
+	ld c, b
 	call GetMapTilePalettePage
 	ld h, a
-	pop bc
 	ld l, c
 	ld a, [hl]
+.restorePointers
+	pop bc
+	pop de
+	jr .write
+.text
+	ld a, MAP_BG_TEXT
 .write
 	ld h, a
-	pop bc
 	call WaitForMapVRAM
 	ld a, h
 	ld [bc], a
 	ei
-	pop de
 	pop hl
 	inc hl
-	inc de
 	inc bc
+	inc e
+	ld a, e
+	and $1f
+	jr nz, .nextColumn
+	ld a, e
+	sub TILEMAP_WIDTH
+	ld e, a
+.nextColumn
 	pop af
 	dec a
 	jr nz, .column
+
 	ld a, TILEMAP_WIDTH - SCREEN_WIDTH
 	add c
 	ld c, a
-	jr nc, .next
+	jr nc, .nextWindowRow
 	inc b
-.next
+.nextWindowRow
+	pop de
+	ld a, e
+	add TILEMAP_WIDTH
+	ld e, a
+	jr nc, .nextMapRow
+	inc d
+.nextMapRow
+	ld a, d
+	and $03
+	or HIGH(vBGMap0)
+	ld d, a
 	pop af
 	dec a
 	jr nz, .row
