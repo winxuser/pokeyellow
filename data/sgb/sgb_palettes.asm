@@ -488,3 +488,8 @@ INCLUDE "color/data/yellow_map_palettes.asm"
 	assert_table_length NUM_CGB_PALS
 
 INCLUDE "data/pokemon/shiny_palettes.asm"
+
+CGBExtraOverworldOBPalettes:
+	table_width PAL_SIZE
+INCLUDE "color/data/yellow_overworld_sprite_palettes.asm"
+	assert_table_length OVERWORLD_OBJ_BROWN - OVERWORLD_OBJ_GREEN + 1

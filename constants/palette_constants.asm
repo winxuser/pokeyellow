@@ -312,6 +312,10 @@ ASSERT NUM_CGB_PALS <= $100
 	const OVERWORLD_OBJ_RED
 	const OVERWORLD_OBJ_BLUE
 	const OVERWORLD_OBJ_GOLD
+	const OVERWORLD_OBJ_EFFECT
+	const OVERWORLD_OBJ_GREEN
+	const OVERWORLD_OBJ_VIOLET
+	const OVERWORLD_OBJ_BROWN
 
 ; The high byte of a CGB palette packet entry selects the shiny table.
 DEF CGB_PAL_SHINY_F EQU 7

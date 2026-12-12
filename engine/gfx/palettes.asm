@@ -843,6 +843,7 @@ NativeMapPaletteMarker:
 
 SendNativeMapPalettes:
 	call InitCGBPalettes
+	call UpdateExtraMapOBPalettes
 	call UpdateNativeMapBGPalettes
 	ld hl, BlkPacket_WholeScreen
 	call InitCGBPalettes
@@ -1231,30 +1232,70 @@ HasNativeMapPalettes::
 	ret
 
 _UpdateCGBPal_OBP::
-	FOR index, NUM_ACTIVE_PALS
-		ld a, [wCGBBasePalPointers + index * 2]
-		ld e, a
-		ld a, [wCGBBasePalPointers + index * 2 + 1]
-		ld d, a
-		ld a, c
-		call DMGPalToCGBPal
-		ld a, c
-		dec a
-		rlca
-		rlca
+	call HasNativeMapPalettes
+	jr nz, .legacy
+	ld a, c
+	cp CONVERT_OBP1
+	jr nz, .legacy
+; Native map sprites use extra colours in slots 5–7. OBP1 effects use slot 4.
+	ld hl, wCGBBasePalPointers
+	ld a, [hli]
+	ld e, a
+	ld d, [hl]
+	ld a, CONVERT_OBP1
+	call DMGPalToCGBPal
+	ld a, OVERWORLD_OBJ_EFFECT
+	jp TransferCurOBPData
+.legacy
+	ld a, c
+	dec a
+	add a
+	add a
+	ld b, a
+	ld hl, wCGBBasePalPointers
+.loop
+	ld a, [hli]
+	ld e, a
+	ld a, [hli]
+	ld d, a
+	push hl
+	push bc
+	ld a, c
+	call DMGPalToCGBPal
+	pop bc
+	ld a, b
+	push bc
+	call TransferCurOBPData
+	pop bc
+	pop hl
+	inc b
+	ld a, b
+	and NUM_ACTIVE_PALS - 1
+	jr nz, .loop
 
-		IF index > 0
-			IF index == 1
-				inc a
-			ELSE
-				add index
-			ENDC
-		ENDC
-
-		call TransferCurOBPData
-	ENDR
-
+	call HasNativeMapPalettes
+	jr z, UpdateExtraMapOBPalettes
 	jp LoadActivePartyIconPalettes
+
+UpdateExtraMapOBPalettes:
+	ld de, CGBExtraOverworldOBPalettes
+	ld c, OVERWORLD_OBJ_GREEN
+.loop
+	push de
+	ld a, CONVERT_OBP0
+	call DMGPalToCGBPal
+	ld a, c
+	call TransferCurOBPData
+	pop hl
+	ld de, PAL_SIZE
+	add hl, de
+	ld d, h
+	ld e, l
+	inc c
+	ld a, c
+	cp OVERWORLD_OBJ_BROWN + 1
+	jr nz, .loop
+	ret
 
 LoadActivePartyIconPalettes:
 ; This combination of all three HP palettes identifies Yellow's party packet.
