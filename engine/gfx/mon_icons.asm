@@ -179,11 +179,8 @@ WriteMonPartySpriteOAMByPartyIndex:
 	ld a, [hl]
 	call GetPartyMonSpriteID
 	ld [wOAMBaseTile], a
-	call WriteMonPartySpriteOAM
-	pop bc
-	pop de
-	pop hl
-	ret
+	call DrawMonPartySpriteOAM
+	call ApplyPartyIconOAMPalette
 
 .asm_7191f
 	ld hl, wShadowOAM
@@ -243,9 +240,36 @@ UnusedPartyMonSpriteFunction:
 	pop hl
 	jp CopyVideoData
 
+ApplyPartyIconOAMPalette:
+; Slot 0 is reserved for callers that share the naming or trade icon code.
+	ldh a, [hOnCGB]
+	and a
+	ret z
+	ldh a, [hPartyMonIndex]
+	inc a
+	ld b, a
+	dec a
+	swap a
+	add OAMA_FLAGS
+	ld l, a
+	ld h, HIGH(wShadowOAM)
+	ld de, OBJ_SIZE
+	REPT 4
+		ld a, [hl]
+		or b ; retain the icon's horizontal flip
+		ld [hl], a
+		add hl, de
+	ENDR
+	ret
+
 WriteMonPartySpriteOAM:
-; Write the OAM blocks for the first animation frame into the OAM buffer and
-; make a copy at wMonPartySpritesSavedOAM.
+	call DrawMonPartySpriteOAM
+	ld hl, wShadowOAM
+	ld de, wMonPartySpritesSavedOAM
+	ld bc, $60
+	jp CopyData
+
+DrawMonPartySpriteOAM:
 	push af
 	ld c, $10
 	ld h, HIGH(wShadowOAM)
@@ -256,18 +280,8 @@ WriteMonPartySpriteOAM:
 	ld b, a
 	pop af
 	cp ICON_HELIX << 2
-	jr z, .helix
-	call WriteSymmetricMonPartySpriteOAM
-	jr .makeCopy
-.helix
-	call WriteAsymmetricMonPartySpriteOAM
-; Make a copy of the OAM buffer with the first animation frame written so that
-; we can flip back to it from the second frame by copying it back.
-.makeCopy
-	ld hl, wShadowOAM
-	ld de, wMonPartySpritesSavedOAM
-	ld bc, $60
-	jp CopyData
+	jp z, WriteAsymmetricMonPartySpriteOAM
+	jp WriteSymmetricMonPartySpriteOAM
 
 GetPartyMonSpriteID:
 	ld [wPokedexNum], a

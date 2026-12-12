@@ -826,6 +826,7 @@ SendSGBPackets:
 	call InitCGBPalettes
 	pop hl
 	call InitCGBPalettes
+	call LoadActivePartyIconPalettes
 	ldh a, [rLCDC]
 	and LCDC_ON
 	ret z
@@ -1243,6 +1244,78 @@ _UpdateCGBPal_OBP::
 		call TransferCurOBPData
 	ENDR
 
+	jp LoadActivePartyIconPalettes
+
+LoadActivePartyIconPalettes:
+; This combination of all three HP palettes identifies Yellow's party packet.
+	ld hl, wCGBBasePalPointers + 2
+	ld de, CGBBasePalettes + PAL_GREENBAR * PAL_SIZE
+	ld a, [hli]
+	cp e
+	ret nz
+	ld a, [hli]
+	cp d
+	ret nz
+	ld de, CGBBasePalettes + PAL_YELLOWBAR * PAL_SIZE
+	ld a, [hli]
+	cp e
+	ret nz
+	ld a, [hli]
+	cp d
+	ret nz
+	ld de, CGBBasePalettes + PAL_REDBAR * PAL_SIZE
+	ld a, [hli]
+	cp e
+	ret nz
+	ld a, [hl]
+	cp d
+	ret nz
+
+	ld a, [wPokedexNum]
+	push af
+	xor a
+.loop
+	ld c, a
+	ld b, 0
+	ld hl, wPartySpecies
+	add hl, bc
+	ld a, [hl]
+	cp $ff
+	jr z, .done
+	push bc
+	call DeterminePaletteIDOutOfBattle
+	pop bc
+	push af
+	push bc
+	ld a, c
+	ld hl, wPartyMon1DVs
+	ld bc, PARTYMON_STRUCT_LENGTH
+	call AddNTimes
+	pop bc
+	pop af
+	call CheckShinyPalette
+	jr nc, .normal
+	sub PAL_BULBASAUR
+	ld de, CGBShinyPalettes
+	call GetCGBPaletteAddress
+	jr .convert
+.normal
+	call GetCGBBasePalAddress
+.convert
+	push bc
+	ld a, CONVERT_OBP0
+	call DMGPalToCGBPal
+	pop bc
+	ld a, c
+	inc a
+	push af
+	call TransferCurOBPData
+	pop af
+	cp PARTY_LENGTH
+	jr c, .loop
+.done
+	pop af
+	ld [wPokedexNum], a
 	ret
 
 TranslatePalPacketToBGMapAttributes::
