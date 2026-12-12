@@ -1175,6 +1175,19 @@ _UpdateCGBPal_BGP_CheckDMG::
 ; fall through
 
 _UpdateCGBPal_BGP::
+	call HasNativeMapPalettes
+	jr nz, .legacy
+	; A native map uses different BG and OBJ palettes. Apply the current
+	; fade to the map colours directly without uploading the OBJ swatches.
+	ld d, [hl]
+	dec hl
+	ld e, [hl]
+	xor a ; CONVERT_BGP
+	call DMGPalToCGBPal
+	xor a ; BG slot 0
+	call TransferCurBGPData
+	jp UpdateNativeMapBGPalettes
+.legacy
 	FOR index, NUM_ACTIVE_PALS
 		ld a, [wCGBBasePalPointers + index * 2]
 		ld e, a
@@ -1193,10 +1206,7 @@ _UpdateCGBPal_BGP::
 	ld a, 4
 	call BufferBGPPal
 
-	call TransferBGPPals
-	call HasNativeMapPalettes
-	jp z, UpdateNativeMapBGPalettes
-	ret
+	jp TransferBGPPals
 
 HasNativeMapPalettes::
 ; Return z only if the active palette packet loaded native CGB map colours.

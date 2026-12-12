@@ -649,10 +649,13 @@ CheckMapConnections::
 	set 4, [hl]
 	ld a, $2
 	ld [wPikachuSpawnState], a
+	ld a, [wCurMapTileset]
+	push af
 	call LoadMapHeader
 	call PlayDefaultMusicFadeOutCurrent
-	ld b, SET_PAL_OVERWORLD
-	call RunPaletteCommand
+	pop af
+	ld c, a
+	callfar RefreshConnectedMapPalettes
 ; Since the sprite set shouldn't change, this will just update VRAM slots at
 ; x#SPRITESTATEDATA2_IMAGEBASEOFFSET without loading any tile patterns.
 	call InitMapSprites
@@ -1964,9 +1967,7 @@ LoadMapData::
 	call CopyMapViewToVRAM
 	ld a, $01
 	ld [wUpdateSpritesEnabled], a
-	call EnableLCD
-	ld b, SET_PAL_OVERWORLD
-	call RunPaletteCommand
+	callfar EnableMapDisplay
 	call LoadPlayerSpriteGraphics
 	ld a, [wStatusFlags6]
 	and 1 << BIT_DUNGEON_WARP | 1 << BIT_FLY_WARP

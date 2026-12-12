@@ -6,6 +6,49 @@ DEF wCachedMapAttributes EQU $d200
 ASSERT SCREEN_AREA <= wCachedMapAttributes - wCachedMapTiles
 ; The rest of Yellow retains its original 8 KiB WRAM0 linker layout (-w).
 
+EnableMapDisplay::
+	ldh a, [hOnCGB]
+	and a
+	jr z, .legacy
+	; Set the hardware scroll and hide the old window before the first frame.
+	xor a
+	ldh [rSCX], a
+	ldh [rSCY], a
+	ld a, SCREEN_HEIGHT_PX
+	ldh [hWY], a
+	ldh [rWY], a
+	ld b, SET_PAL_OVERWORLD
+	call RunPaletteCommand
+	jp EnableLCD
+.legacy
+	call EnableLCD
+	ld b, SET_PAL_OVERWORLD
+	jp RunPaletteCommand
+
+RefreshConnectedMapPalettes::
+; c is the previous tileset. Shared tilesets keep their existing VRAM
+; attribute map while the destination map's roof palette is loaded.
+	ld a, [wCurMapTileset]
+	cp c
+	jr z, .keepAttributes
+	; The Route 22/23 connection crosses two tilesets with the same
+	; outdoor base palette.
+	xor c
+	cp OVERWORLD ^ PLATEAU
+	jr nz, .reload
+	ld a, c
+	cp OVERWORLD
+	jr z, .keepAttributes
+	cp PLATEAU
+	jr nz, .reload
+.keepAttributes
+	callfar HasNativeMapPalettes
+	jr nz, .reload
+	jpfar UpdateNativeMapBGPalettes
+.reload
+	ld b, SET_PAL_OVERWORLD
+	jp RunPaletteCommand
+
 LoadMapTilesetGraphics::
 	ld hl, wTilesetGfxPtr
 	ld a, [hli]
