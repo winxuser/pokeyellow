@@ -6332,6 +6332,9 @@ LoadEnemyMonData:
 	call BattleRandom
 	ld b, a
 	call BattleRandom
+; Force shiny wild encounters for this test build.
+	ld b, $aa ; Speed and Special DVs
+	ld a, $2a ; Attack and Defense DVs
 .storeDVs
 	ld hl, wEnemyMonDVs
 	ld [hli], a
