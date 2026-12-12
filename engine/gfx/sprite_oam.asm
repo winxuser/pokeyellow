@@ -182,6 +182,8 @@ GetOverworldSpritePalette:
 	jr nz, .default
 
 	ldh a, [hSpriteOffset2]
+	cp LOW(wSpritePikachuStateData1)
+	jr z, .pikachu
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld a, [hl] ; sprite picture ID
@@ -192,6 +194,9 @@ GetOverworldSpritePalette:
 	ld hl, OverworldSpritePalettes
 	add hl, bc
 	ld a, [hl]
+	ret
+.pikachu
+	ld a, OVERWORLD_OBJ_GOLD
 	ret
 .default
 	xor a
