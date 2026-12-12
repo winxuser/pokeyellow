@@ -203,7 +203,6 @@ AttackAnimationPointers:
 	dw HidePicAnim
 	dw ThrowRockAnim
 	dw ThrowBaitAnim
-	dw ShinySparkleAnim
 	assert_table_length NUM_ATTACK_ANIMS
 
 ; each animation is a list of subanimations
@@ -1274,7 +1273,3 @@ ThrowRockAnim:
 ThrowBaitAnim:
 	battle_anim BARRAGE, SUBANIM_0_SAFARI_BAIT, 0, 3
 	db -1 ; end
-
-ShinySparkleAnim:
-	battle_anim SWIFT, SUBANIM_0_STAR_THRICE, 0, 8
-	db -1

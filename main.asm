@@ -470,6 +470,7 @@ INCLUDE "engine/items/town_map.asm"
 INCLUDE "engine/gfx/mon_icons.asm"
 INCLUDE "engine/events/in_game_trades.asm"
 INCLUDE "engine/gfx/palettes.asm"
+INCLUDE "engine/battle/shiny_sparkle.asm"
 INCLUDE "engine/menus/save.asm"
 
 

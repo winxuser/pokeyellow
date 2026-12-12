@@ -342,47 +342,6 @@ CheckShinyDVs:
 	cp $aa ; Speed and Special DVs must both be 10.
 	ret
 
-PlayEnemyShinySparkle:
-	ld hl, wEnemyMonDVs
-	xor a ; a player-side animation places the stars on the enemy
-	jr PlayShinySparkle
-
-PlayPlayerShinySparkle:
-	ld hl, wBattleMonDVs
-	ld a, 1 ; an enemy-side animation places the stars on the player
-
-PlayShinySparkle:
-	ld b, a
-	ldh a, [hOnCGB]
-	and a
-	ret z
-	ld a, [wOptions]
-	bit BIT_BATTLE_ANIMATION, a
-	ret nz
-	call CheckShinyDVs
-	ret nz
-
-	ldh a, [hWhoseTurn]
-	push af
-	ld a, b
-	ldh [hWhoseTurn], a
-	ld a, [wAnimationType]
-	push af
-	xor a
-	ld [wAnimationType], a
-	ld a, [wAnimationID]
-	push af
-	ld a, SHINY_SPARKLE_ANIM
-	ld [wAnimationID], a
-	predef MoveAnimation
-	pop af
-	ld [wAnimationID], a
-	pop af
-	ld [wAnimationType], a
-	pop af
-	ldh [hWhoseTurn], a
-	ret
-
 DeterminePaletteIDFront:
 	ld a, [hl]
 DeterminePaletteIDOutOfBattle:

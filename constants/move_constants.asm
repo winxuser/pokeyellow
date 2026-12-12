@@ -214,6 +214,5 @@ DEF CANNOT_MOVE EQU $ff
 	const HIDEPIC_ANIM ; monster disappears
 	const ROCK_ANIM ; throw rock
 	const BAIT_ANIM ; throw bait
-	const SHINY_SPARKLE_ANIM
 
 DEF NUM_ATTACK_ANIMS EQU const_value - 1
