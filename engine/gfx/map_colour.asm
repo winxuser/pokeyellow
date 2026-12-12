@@ -333,26 +333,27 @@ MapAttributeSourceAtVRAMAddress:
 	sub b
 	and $1f
 	cp SCREEN_HEIGHT
-	ccf
-	ret nc
+	jr nc, .outside
 	ld b, a
 	ld a, e
 	sub l
 	and $1f
 	cp SCREEN_WIDTH
-	ccf
-	ret nc
+	jr nc, .outside
 	ld c, a
 	push de
 	ld hl, wCachedMapAttributes
 	ld e, c
 	ld d, 0
 	add hl, de
-	ld de, SCREEN_WIDTH
 	ld a, b
+	ld bc, SCREEN_WIDTH
 	call AddNTimes
 	pop de
 	scf
+	ret
+.outside
+	and a
 	ret
 .row
 	ld a, h
