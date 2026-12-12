@@ -31,6 +31,7 @@ DEF BIT_FONT_LOADED EQU 0
 
 ; wOptions
 DEF TEXT_DELAY_MASK EQU %000111
+DEF BIT_SMOOTH_WALKING EQU 3
 DEF SOUND_MASK      EQU %110000
 	const_def 6
 	const BIT_BATTLE_SHIFT     ; 6
@@ -141,7 +142,8 @@ DEF NUM_BADGES EQU const_value
 	const BIT_STANDING_ON_DOOR ; 0
 	const BIT_EXITING_DOOR     ; 1
 	const BIT_STANDING_ON_WARP ; 2
-	const_skip 3               ; 3-5 ; unused
+	const BIT_WALK_FRAME_SHOWN ; 3
+	const_skip 2               ; 4-5 ; unused
 	const BIT_LEDGE_OR_FISHING ; 6
 	const BIT_SPINNING         ; 7
 

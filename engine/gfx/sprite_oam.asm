@@ -6,14 +6,14 @@ PrepareOAMData::
 
 	ld a, [wUpdateSpritesEnabled]
 	dec a
-	jr z, .updateEnabled
+	jr z, PrepareEnabledOAMData
 
 	cp -1
 	ret nz
 	ld [wUpdateSpritesEnabled], a
 	jp HideSprites
 
-.updateEnabled
+PrepareEnabledOAMData::
 	xor a
 	ldh [hOAMBufferOffset], a
 

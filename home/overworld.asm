@@ -41,7 +41,7 @@ EnterMap::
 	ld [wJoyIgnore], a
 
 OverworldLoop::
-	call DelayFrame
+	callfar WaitOverworldFrame
 OverworldLoopLessDelay::
 	call DelayFrame
 	call IsSurfingPikachuInParty
@@ -1350,6 +1350,27 @@ LoadCurrentMapView::
 	jpfar LoadMapViewWithAttributes
 
 _LoadCurrentMapView::
+	call BuildSurroundingMapTiles
+	call GetVisibleMapSource
+	decoord 0, 0 ; base address for the tiles that are directly transferred to VRAM during V-blank
+	ld b, SCREEN_HEIGHT
+.rowLoop2
+	REPT SCREEN_WIDTH
+		ld a, [hli]
+		ld [de], a
+		inc de
+	ENDR
+	ld a, SURROUNDING_WIDTH - SCREEN_WIDTH
+	add l
+	ld l, a
+	jr nc, .noCarry3
+	inc h
+.noCarry3
+	dec b
+	jr nz, .rowLoop2
+	ret
+
+BuildSurroundingMapTiles::
 	ldh a, [hLoadedROMBank]
 	push af
 	ld a, [wTilesetBank] ; tile data ROM bank
@@ -1400,8 +1421,11 @@ _LoadCurrentMapView::
 .noCarry2
 	dec b
 	jr nz, .rowLoop
+	pop af
+	jp BankswitchCommon
+
+GetVisibleMapSource::
 	ld hl, wSurroundingTiles
-	ld bc, 0
 .adjustForYCoordWithinTileBlock
 	ld a, [wYBlockCoord]
 	and a
@@ -1411,131 +1435,21 @@ _LoadCurrentMapView::
 .adjustForXCoordWithinTileBlock
 	ld a, [wXBlockCoord]
 	and a
-	jr z, .copyToVisibleAreaBuffer
+	ret z
 	ld bc, BLOCK_WIDTH / 2
 	add hl, bc
-.copyToVisibleAreaBuffer
-	decoord 0, 0 ; base address for the tiles that are directly transferred to VRAM during V-blank
-	ld b, SCREEN_HEIGHT
-.rowLoop2
-	ld c, SCREEN_WIDTH
-.rowInnerLoop2
-	ld a, [hli]
-	ld [de], a
-	inc de
-	dec c
-	jr nz, .rowInnerLoop2
-	ld a, SURROUNDING_WIDTH - SCREEN_WIDTH
-	add l
-	ld l, a
-	jr nc, .noCarry3
-	inc h
-.noCarry3
-	dec b
-	jr nz, .rowLoop2
-	pop af
-	call BankswitchCommon ; restore previous ROM bank
 	ret
 
 AdvancePlayerSprite::
-	ld a, [wUpdateSpritesEnabled]
-	push af
-	ld a, $FF
-	ld [wUpdateSpritesEnabled], a
-	callfar _AdvancePlayerSprite
-	pop af
-	ld [wUpdateSpritesEnabled], a
-	ret
-
-; the following 6 functions are used to tell the V-blank handler to redraw
-; the portion of the map that was newly exposed due to the player's movement
+	jpfar AdvancePlayerSpriteWithUpdate
 
 ScheduleNorthRowRedraw::
-	hlcoord 0, 0
-	call CopyToRedrawRowOrColumnSrcTiles
-	ld a, REDRAW_ROW
-	jr ScheduleMapViewEdgeRedraw
-
-CopyToRedrawRowOrColumnSrcTiles::
-	ld de, wRedrawRowOrColumnSrcTiles
-	ld c, 2 * SCREEN_WIDTH
-.loop
-	ld a, [hli]
-	ld [de], a
-	inc de
-	dec c
-	jr nz, .loop
-	ret
-
-ScheduleSouthRowRedraw::
-	hlcoord 0, 16
-	call CopyToRedrawRowOrColumnSrcTiles
-	ld a, [wMapViewVRAMPointer]
-	ld l, a
-	ld a, [wMapViewVRAMPointer + 1]
-	ld h, a
-	ld bc, $200
-	add hl, bc
-	ld a, h
-	and $03
-	or $98
-	ldh [hRedrawRowOrColumnDest + 1], a
-	ld a, l
-	ldh [hRedrawRowOrColumnDest], a
-	ld a, REDRAW_ROW
-	jp ScheduleOverworldRedraw
+	jpfar ScheduleNorthRowRedrawBanked
 
 ScheduleEastColumnRedraw::
-	hlcoord 18, 0
-	call ScheduleColumnRedrawHelper
-	ld a, [wMapViewVRAMPointer]
-	ld c, a
-	and $e0
-	ld b, a
-	ld a, c
-	add 18
-	and $1f
-	or b
-	ldh [hRedrawRowOrColumnDest], a
-	ld a, [wMapViewVRAMPointer + 1]
-	ldh [hRedrawRowOrColumnDest + 1], a
-	ld a, REDRAW_COL
-	jp ScheduleOverworldRedraw
+	jpfar ScheduleEastColumnRedrawBanked
 
-ScheduleColumnRedrawHelper::
-	ld de, wRedrawRowOrColumnSrcTiles
-	ld c, SCREEN_HEIGHT
-.loop
-	ld a, [hli]
-	ld [de], a
-	inc de
-	ld a, [hl]
-	ld [de], a
-	inc de
-	ld a, SCREEN_WIDTH - 1
-	add l
-	ld l, a
-	jr nc, .noCarry
-	inc h
-.noCarry
-	dec c
-	jr nz, .loop
-	ret
-
-ScheduleWestColumnRedraw::
-	hlcoord 0, 0
-	call ScheduleColumnRedrawHelper
-	ld a, REDRAW_COL
-ScheduleMapViewEdgeRedraw:
-	ld c, a
-	ld hl, wMapViewVRAMPointer
-	ld a, [hli]
-	ldh [hRedrawRowOrColumnDest], a
-	ld a, [hl]
-	ldh [hRedrawRowOrColumnDest + 1], a
-	ld a, c
 ScheduleOverworldRedraw::
-; Prepare CGB attributes before publishing the VBlank tile update.
 	ld c, a
 	jpfar DrawMapScrollAttributes
 
@@ -1559,22 +1473,29 @@ DrawTileBlock::
 	ld d, h
 	ld e, l ; de = address of the tile block's tiles
 	pop hl
-	ld c, BLOCK_HEIGHT ; 4 loop iterations
-.loop ; each loop iteration, write 4 tile numbers
-	push bc
-REPT BLOCK_WIDTH - 1
-	ld a, [de]
-	ld [hli], a
-	inc de
-ENDR
+	REPT BLOCK_HEIGHT - 1
+		REPT BLOCK_WIDTH - 1
+			ld a, [de]
+			ld [hli], a
+			inc de
+		ENDR
+		ld a, [de]
+		ld [hl], a
+		inc de
+		ld a, l
+		add SURROUNDING_WIDTH - (BLOCK_WIDTH - 1)
+		ld l, a
+		jr nc, :+
+		inc h
+:
+	ENDR
+	REPT BLOCK_WIDTH - 1
+		ld a, [de]
+		ld [hli], a
+		inc de
+	ENDR
 	ld a, [de]
 	ld [hl], a
-	inc de
-	ld bc, SURROUNDING_WIDTH - (BLOCK_WIDTH - 1)
-	add hl, bc
-	pop bc
-	dec c
-	jr nz, .loop
 	ret
 
 ; function to update joypad state and simulate button presses

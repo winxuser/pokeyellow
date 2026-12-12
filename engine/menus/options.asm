@@ -36,7 +36,7 @@ OptionMenuJumpTable:
 	dw OptionsMenu_BattleStyle
 	dw OptionsMenu_SpeakerSettings
 	dw OptionsMenu_GBPrinterBrightness
-	dw OptionsMenu_Dummy
+	dw OptionsMenu_SmoothWalking
 	dw OptionsMenu_Dummy
 	dw OptionsMenu_Cancel
 
@@ -68,7 +68,7 @@ OptionsMenu_TextSpeed:
 .save
 	ld b, a
 	ld a, [wOptions]
-	and $f0
+	and ~TEXT_DELAY_MASK
 	or b
 	ld [wOptions], a
 .nonePressed
@@ -98,7 +98,7 @@ SlowText:
 
 GetTextSpeed:
 	ld a, [wOptions]
-	and $f
+	and TEXT_DELAY_MASK
 	cp $5
 	jr z, .slowTextOption
 	cp $1
@@ -334,6 +334,25 @@ Func_41e7b:
 	lb de, $60, $0
 	ret
 
+OptionsMenu_SmoothWalking:
+	ld hl, wOptions
+	ldh a, [hJoy5]
+	and PAD_LEFT | PAD_RIGHT
+	jr z, .show
+	ld a, [hl]
+	xor 1 << BIT_SMOOTH_WALKING
+	ld [hl], a
+.show
+	ld de, AnimationOffText
+	bit BIT_SMOOTH_WALKING, [hl]
+	jr z, .print
+	ld de, AnimationOnText
+.print
+	hlcoord 14, 12
+	call PlaceString
+	and a
+	ret
+
 OptionsMenu_Dummy:
 	and a
 	ret
@@ -365,7 +384,7 @@ OptionsControl:
 	scf
 	ret
 .doNotWrapAround
-	cp $4
+	cp $5
 	jr c, .regularIncrement
 	ld [hl], $6
 .regularIncrement
@@ -376,7 +395,7 @@ OptionsControl:
 	ld a, [hl]
 	cp $7
 	jr nz, .doNotMoveCursorToPrintOption
-	ld [hl], $4
+	ld [hl], $5
 	scf
 	ret
 .doNotMoveCursorToPrintOption
@@ -416,7 +435,7 @@ InitOptionsMenu:
 	call PlaceString
 	xor a
 	ld [wOptionsCursorLocation], a
-	ld c, 5 ; the number of options to loop through
+	ld c, 6 ; the number of options to loop through
 .loop
 	push bc
 	call GetOptionPointer ; updates the next option
@@ -437,7 +456,8 @@ AllOptionsText:
 	next "ANIMATION  :"
 	next "BATTLESTYLE:"
 	next "SOUND:"
-	next "PRINT:@"
+	next "PRINT:"
+	next "WALK 60 FPS:@"
 
 OptionMenuCancelText:
 	db "CANCEL@"

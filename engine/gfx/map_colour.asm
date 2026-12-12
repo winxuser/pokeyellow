@@ -7,6 +7,8 @@ ASSERT SCREEN_AREA <= wCachedMapAttributes - wCachedMapTiles
 ; The rest of Yellow retains its original 8 KiB WRAM0 linker layout (-w).
 
 EnableMapDisplay::
+	ld hl, wMovementFlags
+	res BIT_WALK_FRAME_SHOWN, [hl]
 	ldh a, [hOnCGB]
 	and a
 	jr z, .legacy
@@ -26,6 +28,8 @@ EnableMapDisplay::
 	jp RunPaletteCommand
 
 RefreshConnectedMapPalettes::
+	ld hl, wMovementFlags
+	res BIT_WALK_FRAME_SHOWN, [hl]
 ; c is the previous tileset. Shared tilesets keep their existing VRAM
 ; attribute map while the destination map's roof palette is loaded.
 	ld a, [wCurMapTileset]
@@ -90,14 +94,6 @@ LoadMapViewWithAttributes::
 
 	call GetMapAttributeSources
 	ret nc
-	ldh a, [hAutoBGTransferEnabled]
-	push af
-	xor a
-	ldh [hAutoBGTransferEnabled], a
-	push hl
-	call CacheMapTiles
-	pop hl
-
 	ld a, [wTilesetBank]
 	push af
 	ld a, [wTilesetBlocksPtr]
@@ -112,7 +108,7 @@ LoadMapViewWithAttributes::
 	ld a, [hl]
 	ld [wTilesetBlocksPtr + 1], a
 	; Attributes follow the same block layout and map-edge rules as tile IDs.
-	call _LoadCurrentMapView
+	call BuildSurroundingMapTiles
 	pop de
 	ld a, e
 	ld [wTilesetBlocksPtr], a
@@ -120,10 +116,8 @@ LoadMapViewWithAttributes::
 	ld [wTilesetBlocksPtr + 1], a
 	pop af
 	ld [wTilesetBank], a
-	call CacheMapAttributesAndRestoreTiles
-	pop af
-	ldh [hAutoBGTransferEnabled], a
-	ret
+	call GetVisibleMapSource
+	jr CacheMapView
 
 GetMapAttributeSources:
 	ld a, [wCurMapTileset]
@@ -138,58 +132,50 @@ GetMapAttributeSources:
 	scf
 	ret
 
-CacheMapTiles:
+CacheMapView:
+	push hl
 	ld hl, wTileMap
 	ld de, wCachedMapTiles
-	ld a, SCREEN_HEIGHT
-.row
-	push af
-	ld b, SCREEN_WIDTH
-	; The hardware stack is in WRAM bank 1. Avoid stack accesses while bank 2 is mapped.
+	ld b, SCREEN_HEIGHT
+.tileRow
+	; The stack is in WRAM bank 1. Switch back between rows for interrupts.
 	di
 	ld a, MAP_ATTRIBUTE_WRAM_BANK
 	ldh [rWBK], a
-.column
-	ld a, [hli]
-	ld [de], a
-	inc de
-	dec b
-	jr nz, .column
+	REPT SCREEN_WIDTH
+		ld a, [hli]
+		ld [de], a
+		inc de
+	ENDR
 	xor a
 	ldh [rWBK], a
 	ei
-	pop af
-	dec a
-	jr nz, .row
-	ret
+	dec b
+	jr nz, .tileRow
 
-CacheMapAttributesAndRestoreTiles:
-	ld hl, wTileMap
-	ld de, wCachedMapTiles
-	ld a, SCREEN_HEIGHT
-.row
-	push af
-	ld b, SCREEN_WIDTH
+	pop hl
+	ld de, wCachedMapAttributes
+	ld b, SCREEN_HEIGHT
+.attributeRow
 	di
 	ld a, MAP_ATTRIBUTE_WRAM_BANK
 	ldh [rWBK], a
-.column
-	ld a, [hl]
-	res 4, a ; ignore the unused bit 4
-	set MAP_ATTRIBUTE_BUFFER_BIT, d
-	ld [de], a
-	res MAP_ATTRIBUTE_BUFFER_BIT, d
-	ld a, [de]
-	ld [hli], a
-	inc de
-	dec b
-	jr nz, .column
+	REPT SCREEN_WIDTH
+		ld a, [hli]
+		ld [de], a
+		inc de
+	ENDR
 	xor a
 	ldh [rWBK], a
 	ei
-	pop af
-	dec a
-	jr nz, .row
+	ld a, SURROUNDING_WIDTH - SCREEN_WIDTH
+	add l
+	ld l, a
+	jr nc, .nextRow
+	inc h
+.nextRow
+	dec b
+	jr nz, .attributeRow
 	ret
 
 RefreshMapAttributes:
@@ -279,6 +265,7 @@ RefreshMapWindowBackdrop::
 	ld l, c
 	ld a, [hl]
 .restorePointers
+	res 4, a
 	pop bc
 	pop de
 	jr .write
@@ -328,6 +315,98 @@ RefreshMapWindowBackdrop::
 	xor a
 	ldh [rVBK], a
 	ret
+
+; the following 6 functions are used to tell the V-blank handler to redraw
+; the portion of the map that was newly exposed due to the player's movement
+
+ScheduleNorthRowRedrawBanked::
+	hlcoord 0, 0
+	call CopyToRedrawRowOrColumnSrcTiles
+	ld a, REDRAW_ROW
+	jr ScheduleMapViewEdgeRedraw
+
+CopyToRedrawRowOrColumnSrcTiles::
+	ld de, wRedrawRowOrColumnSrcTiles
+	ld c, 2 * SCREEN_WIDTH
+.loop
+	ld a, [hli]
+	ld [de], a
+	inc de
+	dec c
+	jr nz, .loop
+	ret
+
+ScheduleSouthRowRedraw::
+	hlcoord 0, 16
+	call CopyToRedrawRowOrColumnSrcTiles
+	ld a, [wMapViewVRAMPointer]
+	ld l, a
+	ld a, [wMapViewVRAMPointer + 1]
+	ld h, a
+	ld bc, $200
+	add hl, bc
+	ld a, h
+	and $03
+	or $98
+	ldh [hRedrawRowOrColumnDest + 1], a
+	ld a, l
+	ldh [hRedrawRowOrColumnDest], a
+	ld a, REDRAW_ROW
+	jp ScheduleOverworldRedrawBanked
+
+ScheduleEastColumnRedrawBanked::
+	hlcoord 18, 0
+	call ScheduleColumnRedrawHelper
+	ld a, [wMapViewVRAMPointer]
+	ld c, a
+	and $e0
+	ld b, a
+	ld a, c
+	add 18
+	and $1f
+	or b
+	ldh [hRedrawRowOrColumnDest], a
+	ld a, [wMapViewVRAMPointer + 1]
+	ldh [hRedrawRowOrColumnDest + 1], a
+	ld a, REDRAW_COL
+	jp ScheduleOverworldRedrawBanked
+
+ScheduleColumnRedrawHelper::
+	ld de, wRedrawRowOrColumnSrcTiles
+	ld c, SCREEN_HEIGHT
+.loop
+	ld a, [hli]
+	ld [de], a
+	inc de
+	ld a, [hl]
+	ld [de], a
+	inc de
+	ld a, SCREEN_WIDTH - 1
+	add l
+	ld l, a
+	jr nc, .noCarry
+	inc h
+.noCarry
+	dec c
+	jr nz, .loop
+	ret
+
+ScheduleWestColumnRedraw::
+	hlcoord 0, 0
+	call ScheduleColumnRedrawHelper
+	ld a, REDRAW_COL
+ScheduleMapViewEdgeRedraw:
+	ld c, a
+	ld hl, wMapViewVRAMPointer
+	ld a, [hli]
+	ldh [hRedrawRowOrColumnDest], a
+	ld a, [hl]
+	ldh [hRedrawRowOrColumnDest + 1], a
+	ld a, c
+ScheduleOverworldRedrawBanked:
+; Prepare CGB attributes before publishing the VBlank tile update.
+	ld c, a
+	jp DrawMapScrollAttributes
 
 DrawMapScrollAttributes::
 ; c = redraw mode. Update the new strip before VBlank copies its tile IDs.
@@ -432,6 +511,7 @@ DrawMapAttributeRect:
 	ldh [rWBK], a
 	call WaitForMapVRAM
 	ld a, b
+	res 4, a
 	ld [de], a
 	ei
 	inc e

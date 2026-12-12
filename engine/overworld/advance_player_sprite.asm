@@ -1,3 +1,20 @@
+AdvancePlayerSpriteWithUpdate::
+	ld a, [wUpdateSpritesEnabled]
+	push af
+	ld a, $ff
+	ld [wUpdateSpritesEnabled], a
+	call _AdvancePlayerSprite
+	pop af
+	ld [wUpdateSpritesEnabled], a
+	ret
+
+WaitOverworldFrame::
+	ld hl, wMovementFlags
+	bit BIT_WALK_FRAME_SHOWN, [hl]
+	jp z, DelayFrame
+	res BIT_WALK_FRAME_SHOWN, [hl]
+	ret
+
 _AdvancePlayerSprite::
 	ld a, [wSpritePlayerStateData1YStepVector]
 	ld b, a
@@ -139,33 +156,80 @@ _AdvancePlayerSprite::
 	cp $01
 	jr nz, .checkIfMovingNorth2
 ; if moving south
-	call ScheduleSouthRowRedraw
+	callfar ScheduleSouthRowRedraw
 	jr .scrollBackgroundAndSprites
 .checkIfMovingNorth2
 	cp $ff
 	jr nz, .checkIfMovingEast2
 ; if moving north
-	call ScheduleNorthRowRedraw
+	callfar ScheduleNorthRowRedrawBanked
 	jr .scrollBackgroundAndSprites
 .checkIfMovingEast2
 	ld a, [wSpritePlayerStateData1XStepVector]
 	cp $01
 	jr nz, .checkIfMovingWest2
 ; if moving east
-	call ScheduleEastColumnRedraw
+	callfar ScheduleEastColumnRedrawBanked
 	jr .scrollBackgroundAndSprites
 .checkIfMovingWest2
 	cp $ff
 	jr nz, .scrollBackgroundAndSprites
 ; if moving west
-	call ScheduleWestColumnRedraw
+	callfar ScheduleWestColumnRedraw
 .scrollBackgroundAndSprites
+	ld a, [wOptions]
+	bit BIT_SMOOTH_WALKING, a
+	jr z, .scrollTwoPixels
+	ld a, [wWalkBikeSurfState]
+	and a
+	jr nz, .scrollTwoPixels
+	ld a, [wStatusFlags5]
+	bit BIT_SCRIPTED_MOVEMENT_STATE, a
+	jr nz, .scrollTwoPixels
+	ld hl, wMovementFlags
+	ld a, [hl]
+	and (1 << BIT_LEDGE_OR_FISHING) | (1 << BIT_SPINNING)
+	jr nz, .scrollTwoPixels
+
+	; Use one of the overworld loop's two waits for the intermediate pixel.
+	set BIT_WALK_FRAME_SHOWN, [hl]
+	call .scrollOnePixel
+	callfar PrepareEnabledOAMData
+	; A busy step may already have passed through VBlank.
+	ldh a, [hSCX]
+	ld b, a
+	ldh a, [rSCX]
+	cp b
+	jr nz, .waitForFirstPixel
+	ldh a, [hSCY]
+	ld b, a
+	ldh a, [rSCY]
+	cp b
+	jr z, .finishSmoothStep
+.waitForFirstPixel
+	call DelayFrame
+.finishSmoothStep
+	call .scrollOnePixel
+	jpfar PrepareEnabledOAMData
+
+.scrollTwoPixels
+	call .getStepVector
+	sla b
+	sla c
+	jr .shiftSpritesAndBackground
+
+.scrollOnePixel
+	call .getStepVector
+	jr .shiftSpritesAndBackground
+
+.getStepVector
 	ld a, [wSpritePlayerStateData1YStepVector]
-	add a
 	ld b, a
 	ld a, [wSpritePlayerStateData1XStepVector]
-	add a
 	ld c, a
+	ret
+
+.shiftSpritesAndBackground
 ; shift all the sprites in the direction opposite of the player's motion
 ; so that the player appears to move relative to them
 	ld hl, wSprite01StateData1YPixels
