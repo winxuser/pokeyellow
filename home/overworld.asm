@@ -1454,13 +1454,8 @@ AdvancePlayerSprite::
 ScheduleNorthRowRedraw::
 	hlcoord 0, 0
 	call CopyToRedrawRowOrColumnSrcTiles
-	ld a, [wMapViewVRAMPointer]
-	ldh [hRedrawRowOrColumnDest], a
-	ld a, [wMapViewVRAMPointer + 1]
-	ldh [hRedrawRowOrColumnDest + 1], a
 	ld a, REDRAW_ROW
-	ldh [hRedrawRowOrColumnMode], a
-	ret
+	jr ScheduleMapViewEdgeRedraw
 
 CopyToRedrawRowOrColumnSrcTiles::
 	ld de, wRedrawRowOrColumnSrcTiles
@@ -1489,8 +1484,7 @@ ScheduleSouthRowRedraw::
 	ld a, l
 	ldh [hRedrawRowOrColumnDest], a
 	ld a, REDRAW_ROW
-	ldh [hRedrawRowOrColumnMode], a
-	ret
+	jp ScheduleOverworldRedraw
 
 ScheduleEastColumnRedraw::
 	hlcoord 18, 0
@@ -1507,8 +1501,7 @@ ScheduleEastColumnRedraw::
 	ld a, [wMapViewVRAMPointer + 1]
 	ldh [hRedrawRowOrColumnDest + 1], a
 	ld a, REDRAW_COL
-	ldh [hRedrawRowOrColumnMode], a
-	ret
+	jp ScheduleOverworldRedraw
 
 ScheduleColumnRedrawHelper::
 	ld de, wRedrawRowOrColumnSrcTiles
@@ -1533,13 +1526,19 @@ ScheduleColumnRedrawHelper::
 ScheduleWestColumnRedraw::
 	hlcoord 0, 0
 	call ScheduleColumnRedrawHelper
-	ld a, [wMapViewVRAMPointer]
-	ldh [hRedrawRowOrColumnDest], a
-	ld a, [wMapViewVRAMPointer + 1]
-	ldh [hRedrawRowOrColumnDest + 1], a
 	ld a, REDRAW_COL
-	ldh [hRedrawRowOrColumnMode], a
-	ret
+ScheduleMapViewEdgeRedraw:
+	ld c, a
+	ld hl, wMapViewVRAMPointer
+	ld a, [hli]
+	ldh [hRedrawRowOrColumnDest], a
+	ld a, [hl]
+	ldh [hRedrawRowOrColumnDest + 1], a
+	ld a, c
+ScheduleOverworldRedraw::
+; Prepare CGB attributes before publishing the VBlank tile update.
+	ld c, a
+	jpfar DrawOutdoorScrollAttributes
 
 ; function to write the tiles that make up a tile block to memory
 ; Input: c = tile block ID, hl = destination address

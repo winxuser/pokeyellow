@@ -1,0 +1,126 @@
+RefreshOutdoorAttributes:
+; The whole-screen packet has cleared both attribute maps. Colour the outdoor
+; tiles already in BG map 0, including the edges of its scrolling buffer.
+	ld de, vBGMap0
+	ld h, HIGH(OutdoorTilePalettes)
+.loop
+	di
+	call .waitVRAM
+	ld a, [de]
+	ld l, a
+	ld a, [hl]
+	and a
+	jr z, .next
+	ld b, a
+	ld a, 1
+	ldh [rVBK], a
+	call .waitVRAM
+	ld a, b
+	ld [de], a
+	xor a
+	ldh [rVBK], a
+.next
+	ei
+	inc de
+	ld a, d
+	cp HIGH(vBGMap1)
+	jr nz, .loop
+	ret
+
+.waitVRAM
+	ldh a, [rSTAT]
+	and %10
+	jr nz, .waitVRAM
+	ret
+
+DrawOutdoorScrollAttributes::
+; c = redraw mode. Update the new strip before VBlank copies its tile IDs.
+	push bc
+	ldh a, [hOnCGB]
+	and a
+	jr z, .publish
+	ld a, [wDefaultPaletteCommand]
+	cp SET_PAL_OVERWORLD
+	jr nz, .publish
+	ld a, [wCurMapTileset]
+	cp OVERWORLD
+	jr nz, .publish
+	ld a, [wIsInBattle]
+	and a
+	jr nz, .publish
+
+	ld a, 1
+	ldh [rVBK], a
+	ldh a, [hRedrawRowOrColumnDest]
+	ld e, a
+	ldh a, [hRedrawRowOrColumnDest + 1]
+	ld d, a
+	ld hl, wRedrawRowOrColumnSrcTiles
+	ld b, HIGH(OutdoorTilePalettes)
+	ld a, c
+	cp REDRAW_ROW
+	jr z, .row
+.columnLoop
+	call .writeAttribute
+	inc de
+	call .writeAttribute
+	ld a, TILEMAP_WIDTH - 1
+	add e
+	ld e, a
+	jr nc, .columnNoCarry
+	inc d
+.columnNoCarry
+	ld a, d
+	and $03
+	or HIGH(vBGMap0)
+	ld d, a
+	ld a, l
+	cp LOW(wRedrawRowOrColumnSrcTiles + 2 * SCREEN_HEIGHT)
+	jr nz, .columnLoop
+	jr .done
+.row
+	push de
+	call .rowLoop
+	pop de
+	ld a, TILEMAP_WIDTH
+	add e
+	ld e, a
+	call .rowLoop
+.done
+	xor a
+	ldh [rVBK], a
+.publish
+	pop bc
+	ld a, c
+	ldh [hRedrawRowOrColumnMode], a
+	ret
+.rowLoop
+	call .writeAttribute
+	inc e
+	call .writeAttribute
+	inc e
+	ld a, e
+	and $1f
+	jr nz, .rowNoWrap
+	ld a, e
+	sub TILEMAP_WIDTH
+	ld e, a
+.rowNoWrap
+	ld a, l
+	cp LOW(wRedrawRowOrColumnSrcTiles + SCREEN_WIDTH)
+	ret z
+	cp LOW(wRedrawRowOrColumnSrcTiles + 2 * SCREEN_WIDTH)
+	jr nz, .rowLoop
+	ret
+
+.writeAttribute
+	ld a, [hli]
+	ld c, a
+	ld a, [bc]
+	push af
+	di
+	call RefreshOutdoorAttributes.waitVRAM
+	pop af
+	ld [de], a
+	ei
+	ret

@@ -186,9 +186,17 @@ SetPal_Overworld:
 	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_BLUE], a
 	ld a, PAL_OVERWORLD_GOLD
 	ld [wPalPacket + 1 + 2 * OVERWORLD_OBJ_GOLD], a
+	ld a, [wCurMapTileset]
+	cp OVERWORLD
+	jr nz, .finish
+	ld a, PAL_OUTDOOR_PATH
+	ld [wPalPacket + 1], a
+	ld de, OutdoorMapPaletteMarker
+	jr .returnPacket
 .finish
-	ld hl, wPalPacket
 	ld de, BlkPacket_WholeScreen
+.returnPacket
+	ld hl, wPalPacket
 	ld a, SET_PAL_OVERWORLD
 	ld [wDefaultPaletteCommand], a
 	ret
@@ -799,6 +807,13 @@ SendSGBPackets:
 	ldh a, [hOnCGB]
 	and a
 	jr z, .notCGB
+	ld a, e
+	cp LOW(OutdoorMapPaletteMarker)
+	jr nz, .regularCGB
+	ld a, d
+	cp HIGH(OutdoorMapPaletteMarker)
+	jr z, SendOutdoorMapPalettes
+.regularCGB
 	push de
 	call InitCGBPalettes
 	pop hl
@@ -813,6 +828,30 @@ SendSGBPackets:
 	call SendSGBPacket
 	pop hl
 	jp SendSGBPacket
+
+OutdoorMapPaletteMarker:
+	db 0 ; internal marker consumed by SendSGBPackets
+
+SendOutdoorMapPalettes:
+	call InitCGBPalettes
+	call UpdateOutdoorBGPalettes
+	ld hl, BlkPacket_WholeScreen
+	call InitCGBPalettes
+	ldh a, [rLCDC]
+	and LCDC_ON
+	call nz, Delay3
+	jpfar RefreshOutdoorAttributes
+
+UpdateOutdoorBGPalettes:
+	FOR index, OUTDOOR_BG_GRASS, OUTDOOR_BG_ROOF + 1
+		ld a, PAL_OUTDOOR_GRASS + index - OUTDOOR_BG_GRASS
+		call GetCGBBasePalAddress
+		xor a ; CONVERT_BGP
+		call DMGPalToCGBPal
+		ld a, index
+		call TransferCurBGPData
+	ENDR
+	ret
 
 InitCGBPalettes:
 	ld a, [hl]
@@ -1090,7 +1129,13 @@ _UpdateCGBPal_BGP::
 	call BufferBGPPal
 
 	call TransferBGPPals
-	ret
+	ld a, [wDefaultPaletteCommand]
+	cp SET_PAL_OVERWORLD
+	ret nz
+	ld a, [wCurMapTileset]
+	cp OVERWORLD
+	ret nz
+	jp UpdateOutdoorBGPalettes
 
 _UpdateCGBPal_OBP::
 	FOR index, NUM_ACTIVE_PALS

@@ -701,3 +701,9 @@ MewPicBack::          INCBIN "gfx/pokemon/back/mewb.pic"
 SECTION "bank42", ROMX, BANK[$42]
 
 INCLUDE "data/sgb/sgb_palettes.asm"
+
+
+SECTION "Outdoor Colour", ROMX, ALIGN[8]
+
+INCLUDE "data/tilesets/outdoor_palettes.asm"
+INCLUDE "engine/gfx/outdoor_colour.asm"

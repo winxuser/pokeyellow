@@ -278,7 +278,16 @@ DEF NUM_SGB_PALS EQU const_value
 	const PAL_OVERWORLD_RED
 	const PAL_OVERWORLD_BLUE
 	const PAL_OVERWORLD_GOLD
+	const PAL_OUTDOOR_PATH
+	const PAL_OUTDOOR_GRASS
+	const PAL_OUTDOOR_WATER
+	const PAL_OUTDOOR_ROOF
 DEF NUM_CGB_PALS EQU const_value
+
+; Slots 0–4 are reserved by Yellow's palette commands.
+DEF OUTDOOR_BG_GRASS EQU 5
+DEF OUTDOOR_BG_WATER EQU 6
+DEF OUTDOOR_BG_ROOF  EQU 7
 
 ; CGB OBJ slots used for overworld sprites.
 	const_def
