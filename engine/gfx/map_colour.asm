@@ -1,56 +1,176 @@
-RefreshMapAttributes:
-; The whole-screen packet has cleared both attribute maps. Colour the map
-; tiles already in BG map 0, including the edges of its scrolling buffer.
-	ld de, vBGMap0
-	call GetMapTilePalettePage
-	ld h, a
-.loop
-	di
-	call .waitVRAM
-	ld a, [de]
+DEF MAP_ATTRIBUTE_WRAM_BANK EQU 2
+DEF MAP_ATTRIBUTE_BUFFER_BIT EQU 1 ; $d000 tiles, $d200 attributes
+
+DEF wCachedMapTiles EQU $d000
+DEF wCachedMapAttributes EQU $d200
+ASSERT SCREEN_AREA <= wCachedMapAttributes - wCachedMapTiles
+; The rest of Yellow retains its original 8 KiB WRAM0 linker layout (-w).
+
+LoadMapTilesetGraphics::
+	ld hl, wTilesetGfxPtr
+	ld a, [hli]
+	ld h, [hl]
 	ld l, a
-	ld a, [hl]
+	ld de, vTileset
+	ld bc, $600
+	ld a, [wTilesetBank]
+	call FarCopyData
+	ldh a, [hOnCGB]
 	and a
-	jr z, .next
-	ld b, a
+	ret z
+
+	call GetMapAttributeSources
+	ret nc
+	inc hl
+	inc hl
+	inc hl
+	ld a, [hli]
+	push af
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
 	ld a, 1
 	ldh [rVBK], a
-	call .waitVRAM
-	ld a, b
-	ld [de], a
+	ld de, vTileset
+	ld bc, $600
+	pop af
+	call FarCopyData
 	xor a
 	ldh [rVBK], a
-.next
-	ei
-	inc de
+	ret
+
+LoadMapViewWithAttributes::
+	call _LoadCurrentMapView
+	ldh a, [hOnCGB]
+	and a
+	ret z
+
+	call GetMapAttributeSources
+	ret nc
+	ldh a, [hAutoBGTransferEnabled]
+	push af
+	xor a
+	ldh [hAutoBGTransferEnabled], a
+	push hl
+	call CacheMapTiles
+	pop hl
+
+	ld a, [wTilesetBank]
+	push af
+	ld a, [wTilesetBlocksPtr]
+	ld e, a
+	ld a, [wTilesetBlocksPtr + 1]
+	ld d, a
+	push de
+	ld a, [hli]
+	ld [wTilesetBank], a
+	ld a, [hli]
+	ld [wTilesetBlocksPtr], a
+	ld a, [hl]
+	ld [wTilesetBlocksPtr + 1], a
+	; Attributes follow the same block layout and map-edge rules as tile IDs.
+	call _LoadCurrentMapView
+	pop de
+	ld a, e
+	ld [wTilesetBlocksPtr], a
 	ld a, d
-	cp HIGH(vBGMap1)
-	jr nz, .loop
+	ld [wTilesetBlocksPtr + 1], a
+	pop af
+	ld [wTilesetBank], a
+	call CacheMapAttributesAndRestoreTiles
+	pop af
+	ldh [hAutoBGTransferEnabled], a
+	ret
+
+GetMapAttributeSources:
+	ld a, [wCurMapTileset]
+	cp NUM_TILESETS
+	ret nc
+	ld c, a
+	ld b, 0
+	ld hl, MapAttributeSources
+	REPT 6
+		add hl, bc
+	ENDR
+	scf
+	ret
+
+CacheMapTiles:
+	ld hl, wTileMap
+	ld de, wCachedMapTiles
+	ld a, SCREEN_HEIGHT
+.row
+	push af
+	ld b, SCREEN_WIDTH
+	; The hardware stack is in WRAM bank 1. Avoid stack accesses while bank 2 is mapped.
+	di
+	ld a, MAP_ATTRIBUTE_WRAM_BANK
+	ldh [rWBK], a
+.column
+	ld a, [hli]
+	ld [de], a
+	inc de
+	dec b
+	jr nz, .column
+	xor a
+	ldh [rWBK], a
+	ei
+	pop af
+	dec a
+	jr nz, .row
+	ret
+
+CacheMapAttributesAndRestoreTiles:
+	ld hl, wTileMap
+	ld de, wCachedMapTiles
+	ld a, SCREEN_HEIGHT
+.row
+	push af
+	ld b, SCREEN_WIDTH
+	di
+	ld a, MAP_ATTRIBUTE_WRAM_BANK
+	ldh [rWBK], a
+.column
+	ld a, [hl]
+	res 4, a ; ignore the unused bit 4
+	set MAP_ATTRIBUTE_BUFFER_BIT, d
+	ld [de], a
+	res MAP_ATTRIBUTE_BUFFER_BIT, d
+	ld a, [de]
+	ld [hli], a
+	inc de
+	dec b
+	jr nz, .column
+	xor a
+	ldh [rWBK], a
+	ei
+	pop af
+	dec a
+	jr nz, .row
+	ret
+
+RefreshMapAttributes:
+	ld hl, wMapViewVRAMPointer
+	ld e, [hl]
+	inc hl
+	ld d, [hl]
+	ld hl, wCachedMapAttributes
+	lb bc, SCREEN_HEIGHT, SCREEN_WIDTH
+	call DrawMapAttributeRect
 	ldh a, [hWY]
 	cp SCREEN_HEIGHT_PX
 	ret nc
 	jr RefreshMapWindowAttributes
 
-.waitVRAM
-	ldh a, [rSTAT]
-	and %10
-	jr nz, .waitVRAM
-	ret
-
 RefreshMapWindowAttributes::
-; The dialogue window contains a copy of the map with text drawn over it.
-; Paint both parts by tile ID so they keep their separate palettes.
 	callfar HasNativeMapPalettes
 	ret nz
 	ld a, [wIsInBattle]
 	and a
 	ret nz
-	call GetMapTilePalettePage
-	ld b, a
 	ld hl, wTileMap
-	ld de, vBGMap1
-	ldh a, [rVBK]
-	push af
+	ld de, wCachedMapTiles
+	ld bc, vBGMap1
 	ld a, 1
 	ldh [rVBK], a
 
@@ -60,30 +180,59 @@ RefreshMapWindowAttributes::
 	ld a, SCREEN_WIDTH
 .column
 	push af
-	ld a, [hli]
+	; The fallback page is needed only when the window replaced the map tile.
+	push hl
+	push de
+	push bc
+	ld a, [hl]
 	ld c, a
-	ld a, [bc]
-	push af
 	di
-	call RefreshMapAttributes.waitVRAM
-	pop af
-	ld [de], a
+	ld a, MAP_ATTRIBUTE_WRAM_BANK
+	ldh [rWBK], a
+	ld a, [de]
+	cp c
+	jr nz, .useTile
+	set MAP_ATTRIBUTE_BUFFER_BIT, d
+	ld a, [de]
+	ld c, a
+	xor a
+	ldh [rWBK], a
+	ld a, c
+	jr .write
+.useTile
+	xor a
+	ldh [rWBK], a
+	push bc
+	call GetMapTilePalettePage
+	ld h, a
+	pop bc
+	ld l, c
+	ld a, [hl]
+.write
+	ld h, a
+	pop bc
+	call WaitForMapVRAM
+	ld a, h
+	ld [bc], a
 	ei
+	pop de
+	pop hl
+	inc hl
 	inc de
+	inc bc
 	pop af
 	dec a
 	jr nz, .column
-
 	ld a, TILEMAP_WIDTH - SCREEN_WIDTH
-	add e
-	ld e, a
-	jr nc, .nextRow
-	inc d
-.nextRow
+	add c
+	ld c, a
+	jr nc, .next
+	inc b
+.next
 	pop af
 	dec a
 	jr nz, .row
-	pop af
+	xor a
 	ldh [rVBK], a
 	ret
 
@@ -99,82 +248,133 @@ DrawMapScrollAttributes::
 	ld a, [wIsInBattle]
 	and a
 	jr nz, .publish
-
-	call GetMapTilePalettePage
-	ld b, a
-	ld a, 1
-	ldh [rVBK], a
 	ldh a, [hRedrawRowOrColumnDest]
 	ld e, a
 	ldh a, [hRedrawRowOrColumnDest + 1]
 	ld d, a
-	ld hl, wRedrawRowOrColumnSrcTiles
+	push bc
+	call MapAttributeSourceAtVRAMAddress
+	pop bc
+	jr nc, .publish
 	ld a, c
 	cp REDRAW_ROW
-	jr z, .row
-.columnLoop
-	call .writeAttribute
-	inc de
-	call .writeAttribute
-	ld a, TILEMAP_WIDTH - 1
-	add e
-	ld e, a
-	jr nc, .columnNoCarry
-	inc d
-.columnNoCarry
-	ld a, d
-	and $03
-	or HIGH(vBGMap0)
-	ld d, a
-	ld a, l
-	cp LOW(wRedrawRowOrColumnSrcTiles + 2 * SCREEN_HEIGHT)
-	jr nz, .columnLoop
-	jr .done
-.row
-	push de
-	call .rowLoop
-	pop de
-	ld a, TILEMAP_WIDTH
-	add e
-	ld e, a
-	call .rowLoop
-.done
-	xor a
-	ldh [rVBK], a
+	lb bc, 2, SCREEN_WIDTH
+	jr z, .draw
+	lb bc, SCREEN_HEIGHT, 2
+.draw
+	call DrawMapAttributeRect
 .publish
 	pop bc
 	ld a, c
 	ldh [hRedrawRowOrColumnMode], a
 	ret
-.rowLoop
-	call .writeAttribute
-	inc e
-	call .writeAttribute
+
+MapAttributeSourceAtVRAMAddress:
+; de = wrapped BG map address. Return the matching cached cell in hl and carry.
+	ld h, d
+	ld l, e
+	call .row
+	ld c, a
+	ld hl, wMapViewVRAMPointer
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
+	call .row
+	ld b, a
+	ld a, c
+	sub b
+	and $1f
+	cp SCREEN_HEIGHT
+	ccf
+	ret nc
+	ld b, a
+	ld a, e
+	sub l
+	and $1f
+	cp SCREEN_WIDTH
+	ccf
+	ret nc
+	ld c, a
+	push de
+	ld hl, wCachedMapAttributes
+	ld e, c
+	ld d, 0
+	add hl, de
+	ld de, SCREEN_WIDTH
+	ld a, b
+	call AddNTimes
+	pop de
+	scf
+	ret
+.row
+	ld a, h
+	and 3
+	swap a
+	rrca
+	ld b, a
+	ld a, l
+	rlca
+	rlca
+	rlca
+	and 7
+	or b
+	ret
+
+DrawMapAttributeRect:
+; hl = cached map source, de = BG map, b = height, c = width.
+	ld a, 1
+	ldh [rVBK], a
+.row
+	push bc
+	push de
+	push hl
+.column
+	di
+	ld a, MAP_ATTRIBUTE_WRAM_BANK
+	ldh [rWBK], a
+	ld a, [hli]
+	ld b, a
+	xor a
+	ldh [rWBK], a
+	call WaitForMapVRAM
+	ld a, b
+	ld [de], a
+	ei
 	inc e
 	ld a, e
 	and $1f
-	jr nz, .rowNoWrap
+	jr nz, .nextColumn
 	ld a, e
 	sub TILEMAP_WIDTH
 	ld e, a
-.rowNoWrap
-	ld a, l
-	cp LOW(wRedrawRowOrColumnSrcTiles + SCREEN_WIDTH)
-	ret z
-	cp LOW(wRedrawRowOrColumnSrcTiles + 2 * SCREEN_WIDTH)
-	jr nz, .rowLoop
+.nextColumn
+	dec c
+	jr nz, .column
+	pop hl
+	pop de
+	ld bc, SCREEN_WIDTH
+	add hl, bc
+	ld a, e
+	add TILEMAP_WIDTH
+	ld e, a
+	jr nc, .nextRow
+	inc d
+.nextRow
+	ld a, d
+	and $03
+	or HIGH(vBGMap0)
+	ld d, a
+	pop bc
+	dec b
+	jr nz, .row
+	xor a
+	ldh [rVBK], a
 	ret
 
-.writeAttribute
-	ld a, [hli]
-	ld c, a
-	ld a, [bc]
-	push af
-	di
-	call RefreshMapAttributes.waitVRAM
-	pop af
-	ld [de], a
-	ei
+WaitForMapVRAM:
+	ldh a, [rSTAT]
+	and %10
+	jr nz, WaitForMapVRAM
 	ret
 
 GetMapTilePalettePage:

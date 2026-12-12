@@ -706,4 +706,7 @@ INCLUDE "data/sgb/sgb_palettes.asm"
 SECTION "Map Tile Colour", ROMX, ALIGN[8]
 
 INCLUDE "data/tilesets/map_palette_pages.asm"
+INCLUDE "data/tilesets/map_attribute_sources.asm"
 INCLUDE "engine/gfx/map_colour.asm"
+
+INCLUDE "data/tilesets/map_attribute_assets.asm"

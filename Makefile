@@ -143,6 +143,7 @@ gfx/credits/the_end.2bpp: tools/gfx += --interleave --png=$<
 gfx/slots/slots_1.2bpp: tools/gfx += --trim-whitespace
 
 gfx/tilesets/%.2bpp: tools/gfx += --trim-whitespace
+$(patsubst %.png,%.2bpp,$(wildcard gfx/tilesets/*_bank1.png)): tools/gfx :=
 gfx/tilesets/reds_house.2bpp: tools/gfx += --preserve=0x48
 
 gfx/title/pokemon_logo.2bpp: tools/gfx += --trim-whitespace
