@@ -274,14 +274,5 @@ DEF SET_PAL_DEFAULT EQU $ff
 	const PAL_HERO          ; $EE
 DEF NUM_SGB_PALS EQU const_value
 
-; CGB-only palette IDs extend the shared SGB palette set.
-	const PAL_SHINY_DEFAULT
-	const PAL_SHINY_CHARIZARD
-	const PAL_SHINY_PIDGEY
-	const PAL_SHINY_RATTATA
-	const PAL_SHINY_PIKACHU
-	const PAL_SHINY_RAICHU
-	const PAL_SHINY_MAGIKARP
-	const PAL_SHINY_GYARADOS
-DEF NUM_CGB_PALS EQU const_value
-ASSERT NUM_CGB_PALS <= $100
+; The high byte of a CGB palette packet entry selects the shiny table.
+DEF CGB_PAL_SHINY_F EQU 7

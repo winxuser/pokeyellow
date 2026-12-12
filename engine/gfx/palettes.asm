@@ -41,13 +41,15 @@ SetPal_Battle:
 .asm_71ef9
 	call DeterminePaletteIDBack
 	ld hl, wBattleMonDVs
-	call GetShinyPaletteID
-	ld b, a
+	call CheckShinyPalette
+	ld hl, wPalPacket + 5
+	call WriteMonPaletteEntry
 	ld hl, wEnemyMonSpecies2
 	call DeterminePaletteIDFront
 	ld hl, wEnemyMonDVs
-	call GetShinyPaletteID
-	ld c, a
+	call CheckShinyPalette
+	ld hl, wPalPacket + 7
+	call WriteMonPaletteEntry
 	ld hl, wPalPacket + 1
 	ld a, [wPlayerHPBarColor]
 	add PAL_GREENBAR
@@ -55,12 +57,6 @@ SetPal_Battle:
 	inc hl
 	ld a, [wEnemyHPBarColor]
 	add PAL_GREENBAR
-	ld [hli], a
-	inc hl
-	ld a, b
-	ld [hli], a
-	inc hl
-	ld a, c
 	ld [hl], a
 	ld hl, wPalPacket
 	ld de, BlkPacket_Battle
@@ -79,25 +75,23 @@ SetPal_StatusScreen:
 	ld de, wPalPacket
 	ld bc, $10
 	call CopyData
+	ld a, [wStatusScreenHPBarColor]
+	add PAL_GREENBAR
+	ld [wPalPacket + 1], a
 	ld a, [wCurPartySpecies]
 	cp NUM_POKEMON_INDEXES + 1
 	jr c, .pokemon
 	ld a, $1 ; not pokemon
 	call DeterminePaletteIDOutOfBattle
+	and a ; leave the shiny flag clear for an invalid species
 	jr .storePalette
 .pokemon
 	call DeterminePaletteIDOutOfBattle
 	ld hl, wLoadedMonDVs
-	call GetShinyPaletteID
+	call CheckShinyPalette
 .storePalette
-	push af
-	ld hl, wPalPacket + 1
-	ld a, [wStatusScreenHPBarColor]
-	add PAL_GREENBAR
-	ld [hli], a
-	inc hl
-	pop af
-	ld [hl], a
+	ld hl, wPalPacket + 3
+	call WriteMonPaletteEntry
 	ld hl, wPalPacket
 	ld de, BlkPacket_StatusScreen
 	ret
@@ -306,9 +300,9 @@ BadgeBlkDataLengths:
 	db 6     ; Volcano Badge
 	db 6     ; Earth Badge
 
-GetShinyPaletteID:
-; a = normal palette ID, hl = packed Attack/Defense and Speed/Special DVs.
-; Preserve bc so the battle palette command can keep the other mon's ID.
+CheckShinyPalette:
+; a = species palette ID, hl = packed DVs.
+; Return the same palette ID in a and set carry to select its shiny colours.
 	ld e, a
 	ldh a, [hOnCGB]
 	and a
@@ -318,24 +312,24 @@ GetShinyPaletteID:
 	jr c, .normal
 	cp PAL_MEW + 1
 	jr nc, .normal
-
 	call CheckShinyDVs
 	jr nz, .normal
-
-	ld hl, ShinyPaletteOverrides
-.lookup
-	ld a, [hli]
-	and a
-	jr z, .default
-	cp e
-	ld a, [hli]
-	ret z
-	jr .lookup
-.default
-	ld a, PAL_SHINY_DEFAULT
+	ld a, e
+	scf
 	ret
 .normal
 	ld a, e
+	and a
+	ret
+
+WriteMonPaletteEntry:
+; Encode the shiny flag in the high byte. Regular palette packets leave it clear.
+	ld [hli], a
+	ld a, 0
+	jr nc, .store
+	set CGB_PAL_SHINY_F, a
+.store
+	ld [hl], a
 	ret
 
 CheckShinyDVs:
@@ -388,16 +382,6 @@ PlayShinySparkle:
 	pop af
 	ldh [hWhoseTurn], a
 	ret
-
-ShinyPaletteOverrides:
-	db PAL_CHARIZARD, PAL_SHINY_CHARIZARD
-	db PAL_PIDGEY, PAL_SHINY_PIDGEY
-	db PAL_RATTATA, PAL_SHINY_RATTATA
-	db PAL_PIKACHU, PAL_SHINY_PIKACHU
-	db PAL_RAICHU, PAL_SHINY_RAICHU
-	db PAL_MAGIKARP, PAL_SHINY_MAGIKARP
-	db PAL_GYARADOS, PAL_SHINY_GYARADOS
-	db 0
 
 DeterminePaletteIDFront:
 	ld a, [hl]
@@ -874,14 +858,12 @@ InitCGBPalettes:
 			pop hl
 		ENDC
 
-		ld a, [hli]
-		inc hl
+		call ReadCGBPaletteEntry
 
 		IF index < NUM_ACTIVE_PALS - 1
 			push hl
 		ENDC
 
-		call GetCGBBasePalAddress
 		ld a, e
 		ld [wCGBBasePalPointers + index * 2], a
 		ld a, d
@@ -911,9 +893,21 @@ InitCGBPalettes:
 	call TransferCurBGPData
 	ret
 
+ReadCGBPaletteEntry:
+; Read a two-byte packet entry, advance hl, and return the palette address in de.
+	ld a, [hli]
+	bit CGB_PAL_SHINY_F, [hl]
+	inc hl
+	jr z, GetCGBBasePalAddress
+	sub PAL_BULBASAUR
+	ld de, CGBShinyPalettes
+	jr GetCGBPaletteAddress
+
 GetCGBBasePalAddress::
 ; Input: a = palette ID
 ; Output: de = palette address
+	ld de, CGBBasePalettes
+GetCGBPaletteAddress:
 	push hl
 	ld l, a
 	xor a
@@ -921,12 +915,9 @@ GetCGBBasePalAddress::
 	add hl, hl
 	add hl, hl
 	add hl, hl
-	ld de, CGBBasePalettes
 	add hl, de
-	ld a, l
-	ld e, a
-	ld a, h
-	ld d, a
+	ld d, h
+	ld e, l
 	pop hl
 	ret
 
