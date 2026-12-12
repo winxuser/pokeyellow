@@ -40,9 +40,13 @@ SetPal_Battle:
 	call AddNTimes
 .asm_71ef9
 	call DeterminePaletteIDBack
+	ld hl, wBattleMonDVs
+	call GetShinyPaletteID
 	ld b, a
 	ld hl, wEnemyMonSpecies2
 	call DeterminePaletteIDFront
+	ld hl, wEnemyMonDVs
+	call GetShinyPaletteID
 	ld c, a
 	ld hl, wPalPacket + 1
 	ld a, [wPlayerHPBarColor]
@@ -79,8 +83,13 @@ SetPal_StatusScreen:
 	cp NUM_POKEMON_INDEXES + 1
 	jr c, .pokemon
 	ld a, $1 ; not pokemon
+	call DeterminePaletteIDOutOfBattle
+	jr .storePalette
 .pokemon
 	call DeterminePaletteIDOutOfBattle
+	ld hl, wLoadedMonDVs
+	call GetShinyPaletteID
+.storePalette
 	push af
 	ld hl, wPalPacket + 1
 	ld a, [wStatusScreenHPBarColor]
@@ -296,6 +305,53 @@ BadgeBlkDataLengths:
 	db 6     ; Marsh Badge
 	db 6     ; Volcano Badge
 	db 6     ; Earth Badge
+
+GetShinyPaletteID:
+; a = normal palette ID, hl = packed Attack/Defense and Speed/Special DVs.
+; Preserve bc so the battle palette command can keep the other mon's ID.
+	ld e, a
+	ldh a, [hOnCGB]
+	and a
+	jr z, .normal
+	ld a, e
+	cp PAL_BULBASAUR
+	jr c, .normal
+	cp PAL_MEW + 1
+	jr nc, .normal
+
+	ld a, [hli]
+	and %00101111 ; Attack DV bit 1 must be set, and Defense DV must be 10.
+	cp %00101010
+	jr nz, .normal
+	ld a, [hl]
+	cp $aa ; Speed and Special DVs must both be 10.
+	jr nz, .normal
+
+	ld hl, ShinyPaletteOverrides
+.lookup
+	ld a, [hli]
+	and a
+	jr z, .default
+	cp e
+	ld a, [hli]
+	ret z
+	jr .lookup
+.default
+	ld a, PAL_SHINY_DEFAULT
+	ret
+.normal
+	ld a, e
+	ret
+
+ShinyPaletteOverrides:
+	db PAL_CHARIZARD, PAL_SHINY_CHARIZARD
+	db PAL_PIDGEY, PAL_SHINY_PIDGEY
+	db PAL_RATTATA, PAL_SHINY_RATTATA
+	db PAL_PIKACHU, PAL_SHINY_PIKACHU
+	db PAL_RAICHU, PAL_SHINY_RAICHU
+	db PAL_MAGIKARP, PAL_SHINY_MAGIKARP
+	db PAL_GYARADOS, PAL_SHINY_GYARADOS
+	db 0
 
 DeterminePaletteIDFront:
 	ld a, [hl]
