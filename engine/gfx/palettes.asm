@@ -1193,21 +1193,30 @@ _UpdateCGBPal_BGP::
 	call BufferBGPPal
 
 	call TransferBGPPals
-; Only recolour the extra slots if the current packet loaded native map colours.
+	call HasNativeMapPalettes
+	jp z, UpdateNativeMapBGPalettes
+	ret
+
+HasNativeMapPalettes::
+; Return z only if the active palette packet loaded native CGB map colours.
+	ldh a, [hOnCGB]
+	and a
+	jr z, .notNative
 	ld hl, wCGBBasePalPointers
 	ld a, [hli]
 	cp LOW(CGBBasePalettes + PAL_OUTDOOR_PATH * PAL_SIZE)
 	jr nz, .checkIndoor
 	ld a, [hl]
 	cp HIGH(CGBBasePalettes + PAL_OUTDOOR_PATH * PAL_SIZE)
-	jp z, UpdateNativeMapBGPalettes
 	ret
 .checkIndoor
 	cp LOW(CGBBasePalettes + PAL_MAP_INDOOR * PAL_SIZE)
 	ret nz
 	ld a, [hl]
 	cp HIGH(CGBBasePalettes + PAL_MAP_INDOOR * PAL_SIZE)
-	jp z, UpdateNativeMapBGPalettes
+	ret
+.notNative
+	or 1
 	ret
 
 _UpdateCGBPal_OBP::

@@ -26,12 +26,65 @@ RefreshMapAttributes:
 	ld a, d
 	cp HIGH(vBGMap1)
 	jr nz, .loop
-	ret
+	ldh a, [hWY]
+	cp SCREEN_HEIGHT_PX
+	ret nc
+	jr RefreshMapWindowAttributes
 
 .waitVRAM
 	ldh a, [rSTAT]
 	and %10
 	jr nz, .waitVRAM
+	ret
+
+RefreshMapWindowAttributes::
+; The dialogue window contains a copy of the map with text drawn over it.
+; Paint both parts by tile ID so they keep their separate palettes.
+	callfar HasNativeMapPalettes
+	ret nz
+	ld a, [wIsInBattle]
+	and a
+	ret nz
+	call GetMapTilePalettePage
+	ld b, a
+	ld hl, wTileMap
+	ld de, vBGMap1
+	ldh a, [rVBK]
+	push af
+	ld a, 1
+	ldh [rVBK], a
+
+	ld a, SCREEN_HEIGHT
+.row
+	push af
+	ld a, SCREEN_WIDTH
+.column
+	push af
+	ld a, [hli]
+	ld c, a
+	ld a, [bc]
+	push af
+	di
+	call RefreshMapAttributes.waitVRAM
+	pop af
+	ld [de], a
+	ei
+	inc de
+	pop af
+	dec a
+	jr nz, .column
+
+	ld a, TILEMAP_WIDTH - SCREEN_WIDTH
+	add e
+	ld e, a
+	jr nc, .nextRow
+	inc d
+.nextRow
+	pop af
+	dec a
+	jr nz, .row
+	pop af
+	ldh [rVBK], a
 	ret
 
 DrawMapScrollAttributes::
