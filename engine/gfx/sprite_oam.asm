@@ -182,28 +182,16 @@ GetOverworldSpritePalette:
 	jr nz, .default
 
 	ldh a, [hSpriteOffset2]
-	cp LOW(wSpritePikachuStateData1)
-	jr z, .pikachu
-	ld l, a
-	ld h, HIGH(wSpriteStateData1)
-	ld a, [hl] ; sprite picture ID
-.lookup
-	cp NUM_SPRITES + 1
-	jr nc, .default
+	swap a
 	ld c, a
 	ld b, 0
-	ld hl, OverworldSpritePalettes
+	ld hl, wOverworldObjSlots
 	add hl, bc
 	ld a, [hl]
 	ret
-.pikachu
-	ld a, SPRITE_PIKACHU
-	jr .lookup
 .default
 	xor a
 	ret
-
-INCLUDE "data/sprites/overworld_palettes.asm"
 
 GetSpriteScreenXY:
 	inc e

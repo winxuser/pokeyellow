@@ -317,5 +317,15 @@ ASSERT NUM_CGB_PALS <= $100
 	const OVERWORLD_OBJ_VIOLET
 	const OVERWORLD_OBJ_BROWN
 
+; Overworld palette IDs are words, not hardware OBJ slot numbers.
+; $0000-$00ff select CGBBasePalettes; these extra values select the
+; original three extra sprite palettes or the current map's base palette.
+DEF PAL_OVERWORLD_GREEN EQU $100
+DEF PAL_OVERWORLD_VIOLET EQU $101
+DEF PAL_OVERWORLD_BROWN EQU $102
+DEF OVERWORLD_PAL_MAP_DEFAULT EQU $103
+
+INCLUDE "constants/overworld_sprite_palette_constants.asm"
+
 ; The high byte of a CGB palette packet entry selects the shiny table.
 DEF CGB_PAL_SHINY_F EQU 7

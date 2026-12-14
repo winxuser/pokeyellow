@@ -35,3 +35,19 @@ For other pret projects, see [pret.github.io](https://pret.github.io/).
 [tools]: https://github.com/pret/gb-asm-tools
 [ci]: https://github.com/pret/pokeyellow/actions
 [ci-badge]: https://github.com/pret/pokeyellow/actions/workflows/main.yml/badge.svg
+
+### Native CGB overworld sprite colours
+
+Each map sprite picture ID has a palette assignment in
+`data/sprites/overworld_palettes.asm`. Its default `PAL_OW_*` palette is
+independently editable in `color/data/yellow_individual_sprite_palettes.asm`
+without affecting battle portraits or background palettes. You can instead
+assign any existing `PAL_*` CGB base palette (for example `PAL_AGATHA`),
+one of the extra overworld palettes, or `OVERWORLD_PAL_MAP_DEFAULT`.
+
+The engine assigns hardware OBJ slots at map load and shares slots when
+the four RGB colours are identical. Seven different palettes can be loaded
+per map, including the player and following Pikachu; OBJ slot 4 is reserved
+for effects. Sprites beyond this limit use slot 0 (the player palette).
+Palette fades retain the active allocation. No sprite palette lookup or
+RGB conversion is performed during ordinary walking.

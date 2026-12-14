@@ -493,3 +493,8 @@ CGBExtraOverworldOBPalettes:
 	table_width PAL_SIZE
 INCLUDE "color/data/yellow_overworld_sprite_palettes.asm"
 	assert_table_length OVERWORLD_OBJ_BROWN - OVERWORLD_OBJ_GREEN + 1
+
+CGBIndividualOverworldPalettes:
+	table_width PAL_SIZE
+INCLUDE "color/data/yellow_individual_sprite_palettes.asm"
+	assert_table_length NUM_SPRITES + 1

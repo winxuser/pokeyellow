@@ -56,6 +56,7 @@ RefreshConnectedMapPalettes::
 .keepAttributes
 	callfar HasNativeMapPalettes
 	jr nz, .reload
+	callfar RebuildNativeMapOBPalettes
 	jpfar UpdateNativeMapBGPalettes
 .reload
 	ld b, SET_PAL_OVERWORLD

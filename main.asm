@@ -701,6 +701,7 @@ MewPicBack::          INCBIN "gfx/pokemon/back/mewb.pic"
 SECTION "bank42", ROMX, BANK[$42]
 
 INCLUDE "data/sgb/sgb_palettes.asm"
+INCLUDE "engine/gfx/overworld_obj_palettes.asm"
 
 
 SECTION "Map Tile Colour", ROMX, ALIGN[8]

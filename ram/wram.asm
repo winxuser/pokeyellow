@@ -2073,7 +2073,9 @@ wd472:: db
 wd474:: db
 	ds 4
 wd479:: db
-	ds 24
+; Rebuilt on map palette load, never trusted from saved data.
+wOverworldObjPointers:: ds 8 * 2
+	ds 8
 wd492:: db
 	ds 1
 wSurfingMinigameHiScore:: dw ; little-endian BCD
@@ -2084,7 +2086,9 @@ wPrinterConnectionOpen:: db
 wPrinterOpcode:: db
 wd49b:: db
 
-	ds 19
+; Hardware OBJ slot for each of the 16 sprite state entries.
+wOverworldObjSlots:: ds NUM_SPRITESTATEDATA_STRUCTS
+	ds 3
 
 ; number of signs in the current map (up to MAX_BG_EVENTS)
 wNumSigns:: db
