@@ -1,3 +1,11 @@
+MACRO wait_for_map_vram
+; Keep polling inline in the per-tile CGB attribute loops.
+:
+	ldh a, [rSTAT]
+	and %10
+	jr nz, :-
+ENDM
+
 DEF MAP_ATTRIBUTE_WRAM_BANK EQU 2
 DEF MAP_ATTRIBUTE_BUFFER_BIT EQU 1 ; $d000 tiles, $d200 attributes
 
@@ -241,13 +249,13 @@ RefreshMapWindowBackdrop::
 ; the actual scrolled BG cell before copying its palette, bank and flags.
 	xor a
 	ldh [rVBK], a
-	call WaitForMapVRAM
+	wait_for_map_vram
 	ld a, [de]
 	cp h
 	ld a, 1
 	ldh [rVBK], a
 	jr nz, .replacement
-	call WaitForMapVRAM
+	wait_for_map_vram
 	ld a, [de]
 	jr .write
 .replacement
@@ -288,7 +296,7 @@ RefreshMapWindowBackdrop::
 	ld a, MAP_BG_TEXT
 .write
 	ld h, a
-	call WaitForMapVRAM
+	wait_for_map_vram
 	ld a, h
 	ld [bc], a
 	ei
@@ -326,7 +334,7 @@ RefreshMapWindowBackdrop::
 	ld d, a
 	pop af
 	dec a
-	jr nz, .row
+	jp nz, .row
 	xor a
 	ldh [rVBK], a
 	ret
@@ -524,7 +532,7 @@ DrawMapAttributeRect:
 	ld b, a
 	xor a
 	ldh [rWBK], a
-	call WaitForMapVRAM
+	wait_for_map_vram
 	ld a, b
 	res 4, a
 	ld [de], a
@@ -558,12 +566,6 @@ DrawMapAttributeRect:
 	jr nz, .row
 	xor a
 	ldh [rVBK], a
-	ret
-
-WaitForMapVRAM:
-	ldh a, [rSTAT]
-	and %10
-	jr nz, WaitForMapVRAM
 	ret
 
 GetMapTilePalettePage:
